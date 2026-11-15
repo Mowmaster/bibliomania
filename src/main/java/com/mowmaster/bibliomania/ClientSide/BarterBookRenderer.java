@@ -57,7 +57,7 @@ public class BarterBookRenderer implements BlockEntityRenderer<BarterBookBlockEn
         if (state.piglin == null) return;
         poseStack.pushPose();
         poseStack.translate(0.5, state.height, 0.5);
-        poseStack.mulPose(Axis.YP.rotation(state.angle));
+        poseStack.rotate(Axis.YP.rotation(state.angle));
         poseStack.scale(SCALE, SCALE, SCALE);
         Minecraft.getInstance().getEntityRenderDispatcher().submit(state.piglin, camera, 0.0, 0.0, 0.0, poseStack, collector);
         poseStack.popPose();

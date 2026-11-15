@@ -80,7 +80,7 @@ public class BookcaseRenderer implements BlockEntityRenderer<BookcaseBlockEntity
         // Turn with the block: blockstate y rotation of 90 per step clockwise (north 0, east 90...) is a turn of -90
         // per step about the vertical axis here
         poseStack.translate(0.5, 0, 0.5);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-modelRotation(state.facing)));
+        poseStack.rotate(Axis.YP.rotationDegrees(-modelRotation(state.facing)));
         poseStack.translate(-0.5, 0, -0.5);
         // Where the next book's left side goes on each shelf, in model pixels: model x falls towards the viewer's right
         float cursor = SHELF_LEFT_END;
@@ -105,8 +105,8 @@ public class BookcaseRenderer implements BlockEntityRenderer<BookcaseBlockEntity
             // Standing up leaves the cover's top edge at the bottom: half a turn round the spine-out axis (z) puts it
             // the right way up (its thickness then runs the other way along x: see the translate above)
             // (that half turn and the quarter turn to stand it up together: +90)
-            poseStack.mulPose(Axis.ZP.rotationDegrees(90));
-            poseStack.mulPose(Axis.YP.rotationDegrees(-90));
+            poseStack.rotate(Axis.ZP.rotationDegrees(90));
+            poseStack.rotate(Axis.YP.rotationDegrees(-90));
             book.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
             cursor -= gap + width;

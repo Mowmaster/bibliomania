@@ -129,7 +129,7 @@ public class CropBookRenderer implements BlockEntityRenderer<CropBookBlockEntity
             // A pod's model hangs from the north side of its block (cocoa faces north by default). Turned a quarter
             // around the X axis (east-west), about the block's centre, that side ends up underneath: on the book.
             poseStack.translate(0.5, 0.5, 0.5);
-            poseStack.mulPose(Axis.XP.rotationDegrees(-90));
+            poseStack.rotate(Axis.XP.rotationDegrees(-90));
             poseStack.translate(-0.5, -0.5, -0.5);
         }
         for (int block = 0; block < state.cropHeight; block++)
@@ -143,7 +143,7 @@ public class CropBookRenderer implements BlockEntityRenderer<CropBookBlockEntity
                 // Weeping vines grow down from ceilings: each block turned upside down (half a turn about the X axis,
                 // round the block's centre), so they grow up from the book instead
                 poseStack.translate(0.5, 0.5, 0.5);
-                poseStack.mulPose(Axis.XP.rotationDegrees(180));
+                poseStack.rotate(Axis.XP.rotationDegrees(180));
                 poseStack.translate(-0.5, -0.5, -0.5);
             }
             model.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);

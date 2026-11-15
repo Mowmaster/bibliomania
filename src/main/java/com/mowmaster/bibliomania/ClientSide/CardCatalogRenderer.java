@@ -89,7 +89,7 @@ public class CardCatalogRenderer implements BlockEntityRenderer<CardCatalogBlock
         poseStack.pushPose();
         // Into the model's frame (facing north): blockstate y rotation of 90 per step is a turn of -90 here
         poseStack.translate(0.5, 0, 0.5);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-rotation(state.facing)));
+        poseStack.rotate(Axis.YP.rotationDegrees(-rotation(state.facing)));
         poseStack.translate(-0.5, 0, -0.5);
         float[][] layout = CardCatalogLayout.drawers(state.size);
         for (int drawer = 0; drawer < state.size; drawer++)

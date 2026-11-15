@@ -89,7 +89,7 @@ public class MobBookRenderer<T extends BlockEntity & IMobBookDisplay> implements
         poseStack.pushPose();
         // Standing on the pages, in the middle of the block, turning around its own centre
         poseStack.translate(0.5, state.height, 0.5);
-        poseStack.mulPose(Axis.YP.rotationDegrees(state.angle));
+        poseStack.rotate(Axis.YP.rotationDegrees(state.angle));
         poseStack.scale(state.scale, state.scale, state.scale);
         // The same call a mob spawner uses: draws the render state at the pose's origin
         Minecraft.getInstance().getEntityRenderDispatcher().submit(state.mob, camera, 0.0, 0.0, 0.0, poseStack, submitNodeCollector);

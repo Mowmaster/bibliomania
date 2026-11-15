@@ -129,7 +129,7 @@ public class VillagerBookRenderer implements BlockEntityRenderer<VillagerBookBlo
         poseStack.pushPose();
         // From here on +Z points at the player who placed the book
         poseStack.translate(0.5, state.height, 0.5);
-        poseStack.mulPose(Axis.YP.rotation(state.angle));
+        poseStack.rotate(Axis.YP.rotation(state.angle));
         poseStack.scale(DISPLAY_SCALE, DISPLAY_SCALE, DISPLAY_SCALE);
 
         // The villager at the back

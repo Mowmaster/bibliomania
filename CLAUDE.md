@@ -111,6 +111,8 @@ Set up the same way as MowLib.
   active. Never edit that line by hand: switch with the "stonecutter" Gradle tasks ("Set active project to 26.1.2",
   "Reset active project"), which rewrite `src/` and the line together.
 - Other versions build from a converted copy, made automatically: `./gradlew :26.1.2:build`, `:26.1.2:runClient`.
+  No need to switch to build or run 26.1.2. Claude's zips are always written for 26.3 (the committed form): if 26.1.2
+  is active, reset to 26.3 before unzipping, or the tree ends up half in each version's form.
 - Version differences, newest version's code first:
   - A rename with unique text: a global replacement in `build.gradle`'s `stonecutter { replacements.string(...) }`
     (now, 26.2: `Minecraft.getInstance().setScreen(` -> `.gui.setScreen(`, `EntityType.X` -> `EntityTypes.X` for each

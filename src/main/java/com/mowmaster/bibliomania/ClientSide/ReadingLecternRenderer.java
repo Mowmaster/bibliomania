@@ -93,11 +93,11 @@ public class ReadingLecternRenderer implements BlockEntityRenderer<ReadingLecter
             // (facing north: the reader at the north, the top rising to the south), tipped so the far side rises,
             // then turned back (the book's model and renderer turn themselves by their FACING, the lectern's)
             float facingTurn = modelRotation(state.facing);
-            poseStack.mulPose(Axis.YP.rotationDegrees(-facingTurn));
-            poseStack.mulPose(Axis.XP.rotationDegrees(-TILT));
-            poseStack.mulPose(Axis.YP.rotationDegrees(facingTurn));
+            poseStack.rotate(Axis.YP.rotationDegrees(-facingTurn));
+            poseStack.rotate(Axis.XP.rotationDegrees(-TILT));
+            poseStack.rotate(Axis.YP.rotationDegrees(facingTurn));
             // Half a turn: a placed book faces the way its placer looked, so as is it would face away from the reader
-            poseStack.mulPose(Axis.YP.rotationDegrees(180));
+            poseStack.rotate(Axis.YP.rotationDegrees(180));
             poseStack.scale(BOOK_SCALE, BOOK_SCALE, BOOK_SCALE);
             poseStack.translate(-0.5, 0, -0.5);
             state.bookModel.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
@@ -110,7 +110,7 @@ public class ReadingLecternRenderer implements BlockEntityRenderer<ReadingLecter
         // A little below the top: a ground item's model already sits up off its origin
         // Moved towards the reader: 30% of the way from the middle to the model's front edge (1 px in from the
         // block's edge), along the way it faces
-        poseStack.translate(0.5 + state.facing.getStepX() * ITEM_FORWARD, TOP - 0.15 + 1f / 16f, 0.5 + state.facing.getStepZ() * ITEM_FORWARD);        poseStack.mulPose(Axis.YP.rotationDegrees(state.spin));
+        poseStack.translate(0.5 + state.facing.getStepX() * ITEM_FORWARD, TOP - 0.15 + 1f / 16f, 0.5 + state.facing.getStepZ() * ITEM_FORWARD);        poseStack.rotate(Axis.YP.rotationDegrees(state.spin));
         poseStack.scale(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE);
         state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();

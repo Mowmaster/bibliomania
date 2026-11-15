@@ -69,10 +69,10 @@ public class LibraryControllerRenderer implements BlockEntityRenderer<LibraryCon
         poseStack.pushPose();
         // Round the block's centre: turn so "up" is FACING (getRotation: the turn that takes UP to that direction)
         poseStack.translate(0.5, 0.5, 0.5);
-        poseStack.mulPose(state.facing.getRotation());
+        poseStack.rotate(state.facing.getRotation());
         // The book's middle: 3.5 px above the slab's top (the block's middle), so its bottom stands on the slab
         poseStack.translate(0, (7 * BOOK_SCALE +2) * PX, 0);
-        poseStack.mulPose(Axis.YP.rotationDegrees(state.spin));
+        poseStack.rotate(Axis.YP.rotationDegrees(state.spin));
         poseStack.scale(BOOK_SCALE, BOOK_SCALE, BOOK_SCALE);
         state.book.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();
