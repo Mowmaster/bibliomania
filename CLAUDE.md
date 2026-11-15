@@ -1,4 +1,5 @@
-NeoForge 26.3.0.94, Minecraft 26.3. I'm coming from 1.20 and JDK 8. Explain new APIs and modern Java features as you use them. I copy code in myself, so give complete, clearly placed snippets.
+Two Minecraft versions from one set of sources (Stonecutter, see Versions): NeoForge 26.3.0.94 (Minecraft 26.3) and
+NeoForge 26.1.2.122 (Minecraft 26.1.2), Java 25. I'm coming from 1.20 and JDK 8. Explain new APIs and modern Java features as you use them. I copy code in myself, so give complete, clearly placed snippets.
 
 ## Project state
 Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and the mod now builds on MowLib.
@@ -82,10 +83,12 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - More use of MowLib's custom dyes / Color Palette.
 
 ## MowLib (shared library)
-- Depends on MowLib (mod id `mowlib`, package `com.mowmaster.mowlib`), bundled with Jar-in-Jar from mavenLocal
-  (`com.mowmaster.mowlib:mowlib`, range `[0.0.4,1.0.0)`, prefer `0.0.4`). MowLib's `CHANGELOG.md` lists what each alpha
+- Depends on MowLib (mod id `mowlib`, package `com.mowmaster.mowlib`), bundled with Jar-in-Jar from mavenLocal.
+  MowLib publishes one artifact per Minecraft version: `com.mowmaster.mowlib:mowlib-26.3` and `mowlib-26.1.2`;
+  build.gradle asks for `mowlib-${minecraft_version}`, so each version of this mod bundles the matching one (range
+  `[0.0.5,1.0.0)`, prefer `0.0.5`). MowLib's `CHANGELOG.md` lists what each alpha
   changes for mods. Source: `Mowmaster/MowLib`, branch
-  `NeoForge-26x`. To update: publish MowLib (`gradlew publishToMavenLocal`), then raise `prefer` (and the ranges in
+  `NeoForge-26x`. To update: publish MowLib for both versions (`gradlew publishToMavenLocal` there builds every version), then raise `prefer` (and the ranges in
   build.gradle and neoforge.mods.toml if the new version is required).
 - Before writing a shared system (tinting, storage, filters, transport, work cards, paging, knapping, bonus drops,
   tooltips, renderers, dyes...), clone MowLib and check whether it already exists. Use it; don't copy it into this mod.
@@ -93,9 +96,34 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - MowLib registers its own things for every mod: tint sources for every `IColorableBlock`, the paged tooltip, the
   `mowlib:paged_fullness` property, the page keys, knapping and bonus drop handlers. Don't register these here.
 - Don't edit MowLib from this project's session. If something belongs in MowLib, write it up as
-  `mowlib-from-bibliomania.zip` (MowLib files + notes + migration notes), as before.
+  `mowlib-from-bibliomania.zip` (MowLib files + notes + migration notes), as before. MowLib builds for 26.3 and
+  26.1.2 too: code moved there must compile for both (with version comments), and the notes list the API differences.
 - Old worlds: `Items/DataComponentRegistry` keeps the alias `bibliomania:book_contents` -> `mowlib:paged_contents`.
   Keep it (and its `register` call) as long as pre-MowLib worlds matter.
+
+## Versions (Stonecutter)
+Set up the same way as MowLib.
+- One set of sources in `src/` builds for every version in `settings.gradle` (`26.3`, `26.1.2`). Each version is a
+  Gradle subproject: `versions/<v>/` holds its `gradle.properties` (Minecraft, NeoForge, version range), its build
+  output and its `run` folder. `build.gradle` runs once per version; `stonecutter.gradle` is the root project
+  (active version, the wrapper task). Published as `bibliomania-<minecraft version>`.
+- `src/` is always written for the active version (`stonecutter.active` in `stonecutter.gradle`). Commit with 26.3
+  active. Never edit that line by hand: switch with the "stonecutter" Gradle tasks ("Set active project to 26.1.2",
+  "Reset active project"), which rewrite `src/` and the line together.
+- Other versions build from a converted copy, made automatically: `./gradlew :26.1.2:build`, `:26.1.2:runClient`.
+- Version differences, newest version's code first:
+  - A rename with unique text: a global replacement in `build.gradle`'s `stonecutter { replacements.string(...) }`
+    (now: `poseStack.mulPose(` -> `rotate(` in 26.3, `Minecraft.getInstance().setScreen(` -> `.gui.setScreen(` in 26.2).
+  - Anything else: a version comment in the file (`//? if >=26.2 {` ... `//?} else` + one commented line, or
+    `//?} else {` + `/* ... *///?}` for several). Now in: `AtlasHud` (F1 hiding), `RequestorRenderer` and
+    `StorageDetectorRenderer` (`LightCoordsUtil` is `LevelRenderer.getLightCoords` before 26.2), `AtlasOutlines`
+    (outline drawing and line width).
+  - Data/asset files that differ: a copy at the same path under `versions/<v>/resources/`, which replaces the shared
+    file in that version's jar (`processResources` in build.gradle). Shared resources are written for 26.3. Now:
+    loot condition format (26.3: one `"condition": {"type": ...}`; 26.1: `"conditions": [{"condition": ...}]`) in the
+    six Library block loot tables and the three Atlas unlock loot modifiers. Change both copies together.
+- Every change must compile for every version. I build each version and paste errors. Look up the older version's
+  API in NeoForge's `26.1.x` branch and the primers (`primers/26.2`, `26.3` say what changed since 26.1).
 
 ## 26.x notes (learned porting this mod)
 - Cancelling `LeftClickBlock` makes a held left-click fire START every tick (NeoForge's `MultiPlayerGameMode` patch
@@ -107,7 +135,8 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - Item models live in `assets/<mod>/items/*.json` (`minecraft:range_dispatch`, `minecraft:dye` tints). Since 1.21.11
   block models can't use `textures/item/` textures (separate item atlas).
 - Tools are plain `Item`s with `Item.Properties#tool(...)`; enchantability is item tags (`minecraft:enchantable/*`).
-- 26.3 rewrote loot conditions, so simple drops are done with events (MowLib `BonusDrops`).
+- 26.3 rewrote loot conditions (see Versions for the two JSON formats), so simple drops are done with events (MowLib
+  `BonusDrops`).
 - Giving items to players: MowLib `StorageInteractions.giveToPlayer` (26.3's `placeItemBackInInventory` takes a
   `Prediction`; plain `Inventory#add` keeps leftovers when full, so items vanish).
 - Recipe JSON: ingredients are plain ids or `#tags`; results use `"id"`.
@@ -123,7 +152,7 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - Pull and read the repo only; never commit or push. I handle git. Send changed files as a zip laid out at their
   repo paths (I unzip into the repo root), based on my latest push, with a list of files to delete.
 - To check 26.3 APIs, clone the public `neoforged/neoforge` repo (branch `26.3.x`) and read the porting primers in
-  `neoforged/.github` (`primers/26.1`, `26.2`, `26.3`). NeoForge's docs are in `neoforged/Documentation` (`docs/`).
+  `neoforged/.github` (`primers/26.1`, `26.2`, `26.3`); for 26.1.2, the `26.1.x` branch. NeoForge's docs are in `neoforged/Documentation` (`docs/`).
   NeoForge's test mods (`tests/`) and patch files show real 26.3 call sites. MowLib and CrystalBlocks compile on this
   version.
 - The cloud environment can't download Minecraft, so you can't run Gradle: say which lines are unverified, and I'll

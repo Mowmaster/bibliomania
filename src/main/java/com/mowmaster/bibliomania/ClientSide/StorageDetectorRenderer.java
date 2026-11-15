@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+//? if >=26.2
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -46,7 +47,12 @@ public class StorageDetectorRenderer extends CBItemRenderer<StorageDetectorBlock
             // FIXED: an item frame's flat look
             resolve(state.items[index], detector.item(face), ItemDisplayContext.FIXED, detector.getLevel(), index);
             // The light of the space in front of the face (inside the solid block it's dark)
-            if (detector.getLevel() != null) state.light[index] = LightCoordsUtil.getLightCoords(detector.getLevel(), detector.getBlockPos().relative(face));        }
+            // Stonecutter: 26.2 moved getLightCoords from LevelRenderer to LightCoordsUtil (the line after "else" is 26.1's)
+            //? if >=26.2 {
+            if (detector.getLevel() != null) state.light[index] = LightCoordsUtil.getLightCoords(detector.getLevel(), detector.getBlockPos().relative(face));
+            //?} else
+            //if (detector.getLevel() != null) state.light[index] = net.minecraft.client.renderer.LevelRenderer.getLightCoords(detector.getLevel(), detector.getBlockPos().relative(face));
+        }
     }
 
     @Override

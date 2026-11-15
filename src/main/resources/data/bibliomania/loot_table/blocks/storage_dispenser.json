@@ -6,12 +6,10 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "bibliomania:storage_dispenser"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "name": "bibliomania:storage_dispenser",
+          "condition": {
+            "type": "minecraft:survives_explosion"
+          }
         }
       ]
     }

@@ -120,7 +120,12 @@ public final class AtlasHud
     {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.gui.hud.isHidden()) return;
+        // F1 hides the HUD. Stonecutter: before 26.2 that was the hideGui option
+        //? if >=26.2 {
+        boolean hidden = minecraft.gui.hud.isHidden();
+        //?} else
+        //boolean hidden = minecraft.options.hideGui;
+        if (player == null || hidden) return;
         ItemStack atlas = shown(player);
         if (atlas.isEmpty()) return;
         AtlasData data = AtlasItem.data(atlas);

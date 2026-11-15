@@ -37,6 +37,8 @@ public final class AtlasOutlines
 
     private static final double RANGE = 16;
     private static final int WHITE = 0xFFFFFFFF;
+    // The outline's line width on 26.1 (26.2+ takes it from the window), the same as MowLib's link outlines
+    private static final float LINE_WIDTH_261 = 3.0f;
 
     // One outline: where, and the block's shape there (relative to its corner)
     private record Outline(BlockPos pos, VoxelShape shape) {}
@@ -81,13 +83,25 @@ public final class AtlasOutlines
         PoseStack poseStack = event.getPoseStack();
         Vec3 camera = event.getLevelRenderState().cameraRenderState.pos;
         // The line width the game uses for the window's size (as NeoForge's debug outlines do)
+        // Stonecutter: the window's line width came with 26.2's render rework; 26.1 uses a fixed width (as MowLib's
+        // link outlines do)
+        //? if >=26.2 {
         float lineWidth = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+        //?} else
+        //float lineWidth = LINE_WIDTH_261;
         for (Outline outline : outlines)
         {
             Vec3 offset = Vec3.atLowerCornerOf(outline.pos()).subtract(camera);
             poseStack.pushPose();
             poseStack.translate(offset.x, offset.y, offset.z);
+            // Stonecutter: shape outlines became a render feature in 26.2; before that, ShapeRenderer drew the lines straight
+            // into the game's line buffer (how NeoForge 26.1's own debug outlines, and MowLib's link outlines, do it)
+            //? if >=26.2 {
             event.getSubmitNodeCollector().submitShapeOutline(poseStack, outline.shape(), RenderTypes.lines(), WHITE, lineWidth, false);
+            //?} else {
+            /*com.mojang.blaze3d.vertex.VertexConsumer lines = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderTypes.lines());
+            net.minecraft.client.renderer.ShapeRenderer.renderShape(poseStack, lines, outline.shape(), 0, 0, 0, WHITE, lineWidth);
+            *///?}
             poseStack.popPose();
         }
     }

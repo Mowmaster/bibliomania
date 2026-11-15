@@ -6,12 +6,10 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "bibliomania:storage_deposit_full"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
+          "name": "bibliomania:storage_deposit_full",
+          "condition": {
+            "type": "minecraft:survives_explosion"
+          }
         }
       ]
     }

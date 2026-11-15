@@ -9,6 +9,7 @@ import com.mowmaster.bibliomania.Blocks.Requestor.RequestPattern;
 import com.mowmaster.bibliomania.Blocks.Requestor.RequestorGrid;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+//? if >=26.2
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -70,7 +71,11 @@ public class RequestorRenderer<T extends BlockEntity & PatternHolder> implements
         // LevelRenderer.getLightCoords: block and sky light packed into one int, as renderers want it
         if (holder.getLevel() != null)
         {
+            // Stonecutter: 26.2 moved getLightCoords from LevelRenderer to LightCoordsUtil (the line after "else" is 26.1's)
+            //? if >=26.2 {
             state.lightCoords = LightCoordsUtil.getLightCoords(holder.getLevel(), holder.getBlockPos().relative(RequestorGrid.gridFace(state.facing)));
+            //?} else
+            //state.lightCoords = net.minecraft.client.renderer.LevelRenderer.getLightCoords(holder.getLevel(), holder.getBlockPos().relative(RequestorGrid.gridFace(state.facing)));
         }
         RequestPattern pattern = holder.pattern();
         state.slots = pattern.size();
