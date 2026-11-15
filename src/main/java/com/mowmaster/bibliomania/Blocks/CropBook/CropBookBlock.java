@@ -94,7 +94,11 @@ public class CropBookBlock extends BookBlock
                 for (ItemStack drop : CropBookActions.harvest(serverLevel, contents, pos, stack, player, true)) Block.popResource(serverLevel, pos, drop);
                 book.setContents(contents.withStage(0));
                 stack.hurtAndBreak(1, player, hand);
+                // Stonecutter: 26.3 made AXE_STRIP a Holder<SoundEvent> (value() gets the sound); in 26.1 it's the sound itself
+                //? if >=26.3 {
                 level.playSound(null, pos, SoundEvents.AXE_STRIP.value(), SoundSource.BLOCKS, 1f, 1f);
+                //?} else
+                //level.playSound(null, pos, SoundEvents.AXE_STRIP, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.SUCCESS;
         }

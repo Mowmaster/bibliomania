@@ -5,7 +5,12 @@ import com.mowmaster.bibliomania.ServerConfig;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+// Stonecutter: 26.2 moved the vanilla entity types from EntityType to EntityTypes (the uses are renamed by
+// build.gradle's replacements)
+//? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes;
+//?} else
+//import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;

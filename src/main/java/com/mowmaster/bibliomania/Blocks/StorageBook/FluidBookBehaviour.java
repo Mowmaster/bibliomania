@@ -34,6 +34,7 @@ import net.neoforged.neoforge.transfer.access.ItemAccess;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
 // The Book of Fluids. Amounts in mB (1000 = a bucket); a water bottle is 250mB.
@@ -115,7 +116,9 @@ public class FluidBookBehaviour implements StorageBookBehaviour
             if (!level.isClientSide())
             {
                 ItemTransportStorage storage = ItemTransportStorage.open(held);
-                if (storage != null) FluidUtil.tryPickupFluid(storage.handler(TransportTypes.FLUIDS.get()), player, level, fluidHit.getBlockPos(), null);
+                // (TransactionContext) null: 26.1 also has a deprecated overload taking a Direction there, so a bare null
+                // would match both; the cast picks this one (no transaction: the pickup happens at once)
+                if (storage != null) FluidUtil.tryPickupFluid(storage.handler(TransportTypes.FLUIDS.get()), player, level, fluidHit.getBlockPos(), (TransactionContext) null);
             }
             return InteractionResult.SUCCESS;
         }

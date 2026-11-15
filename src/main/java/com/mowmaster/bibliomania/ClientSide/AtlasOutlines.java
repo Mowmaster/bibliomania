@@ -86,9 +86,9 @@ public final class AtlasOutlines
         // Stonecutter: the window's line width came with 26.2's render rework; 26.1 uses a fixed width (as MowLib's
         // link outlines do)
         //? if >=26.2 {
-        float lineWidth = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
-        //?} else
-        //float lineWidth = LINE_WIDTH_261;
+        /*float lineWidth = Minecraft.getInstance().gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth;
+        *///?} else
+        float lineWidth = LINE_WIDTH_261;
         for (Outline outline : outlines)
         {
             Vec3 offset = Vec3.atLowerCornerOf(outline.pos()).subtract(camera);
@@ -97,11 +97,11 @@ public final class AtlasOutlines
             // Stonecutter: shape outlines became a render feature in 26.2; before that, ShapeRenderer drew the lines straight
             // into the game's line buffer (how NeoForge 26.1's own debug outlines, and MowLib's link outlines, do it)
             //? if >=26.2 {
-            event.getSubmitNodeCollector().submitShapeOutline(poseStack, outline.shape(), RenderTypes.lines(), WHITE, lineWidth, false);
-            //?} else {
-            /*com.mojang.blaze3d.vertex.VertexConsumer lines = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderTypes.lines());
+            /*event.getSubmitNodeCollector().submitShapeOutline(poseStack, outline.shape(), RenderTypes.lines(), WHITE, lineWidth, false);
+            *///?} else {
+            com.mojang.blaze3d.vertex.VertexConsumer lines = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderTypes.lines());
             net.minecraft.client.renderer.ShapeRenderer.renderShape(poseStack, lines, outline.shape(), 0, 0, 0, WHITE, lineWidth);
-            *///?}
+            //?}
             poseStack.popPose();
         }
     }

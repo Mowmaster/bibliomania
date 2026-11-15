@@ -113,11 +113,16 @@ Set up the same way as MowLib.
 - Other versions build from a converted copy, made automatically: `./gradlew :26.1.2:build`, `:26.1.2:runClient`.
 - Version differences, newest version's code first:
   - A rename with unique text: a global replacement in `build.gradle`'s `stonecutter { replacements.string(...) }`
-    (now: `poseStack.mulPose(` -> `rotate(` in 26.3, `Minecraft.getInstance().setScreen(` -> `.gui.setScreen(` in 26.2).
+    (now, 26.2: `Minecraft.getInstance().setScreen(` -> `.gui.setScreen(`, `EntityType.X` -> `EntityTypes.X` for each
+    vanilla entity type used, listed by name: add new ones there; 26.3: `poseStack.mulPose(` -> `rotate(`,
+    `HolderSetCodec`'s package, `PushReaction.NORMAL` -> `PUSH_PULL`, `orb.hurtMarked` -> `orb.syncVelocity`).
   - Anything else: a version comment in the file (`//? if >=26.2 {` ... `//?} else` + one commented line, or
     `//?} else {` + `/* ... *///?}` for several). Now in: `AtlasHud` (F1 hiding), `RequestorRenderer` and
     `StorageDetectorRenderer` (`LightCoordsUtil` is `LevelRenderer.getLightCoords` before 26.2), `AtlasOutlines`
-    (outline drawing and line width).
+    (outline drawing and line width), the `EntityTypes` imports, `Bibliomania` (config types: 26.1 `COMMON` / `SERVER`,
+    26.3 `LOCAL` / `SYNCED`), `CropBookBlock` (`SoundEvents.AXE_STRIP` is a Holder only from 26.3).
+  - Calls that are ambiguous on 26.1 only: `FluidUtil.tryPickupFluid(..., (TransactionContext) null)` (26.1 also has
+    a deprecated overload taking a `Direction` there).
   - Data/asset files that differ: a copy at the same path under `versions/<v>/resources/`, which replaces the shared
     file in that version's jar (`processResources` in build.gradle). Shared resources are written for 26.3. Now:
     loot condition format (26.3: one `"condition": {"type": ...}`; 26.1: `"conditions": [{"condition": ...}]`) in the
@@ -140,7 +145,7 @@ Set up the same way as MowLib.
 - Giving items to players: MowLib `StorageInteractions.giveToPlayer` (26.3's `placeItemBackInInventory` takes a
   `Prediction`; plain `Inventory#add` keeps leftovers when full, so items vanish).
 - Recipe JSON: ingredients are plain ids or `#tags`; results use `"id"`.
-- - Config types are `LOCAL` / `SYNCED` (no `SERVER`). `EntityType#is(tag)` and `EntityType.byString` are gone: use
+- Config types are `LOCAL` / `SYNCED` on 26.3 (`COMMON` / `SERVER` on 26.1). `EntityType#is(tag)` and `EntityType.byString` are gone: use
     `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag)` and `.getOptional(Identifier)`.
 - Entities not added to a level have no ID; call `setId(-1)` (like spawner display mobs) before rendering or `die()`.
 

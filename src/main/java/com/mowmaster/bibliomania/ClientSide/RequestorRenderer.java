@@ -10,7 +10,7 @@ import com.mowmaster.bibliomania.Blocks.Requestor.RequestorGrid;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 //? if >=26.2
-import net.minecraft.util.LightCoordsUtil;
+//import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -73,9 +73,9 @@ public class RequestorRenderer<T extends BlockEntity & PatternHolder> implements
         {
             // Stonecutter: 26.2 moved getLightCoords from LevelRenderer to LightCoordsUtil (the line after "else" is 26.1's)
             //? if >=26.2 {
-            state.lightCoords = LightCoordsUtil.getLightCoords(holder.getLevel(), holder.getBlockPos().relative(RequestorGrid.gridFace(state.facing)));
-            //?} else
-            //state.lightCoords = net.minecraft.client.renderer.LevelRenderer.getLightCoords(holder.getLevel(), holder.getBlockPos().relative(RequestorGrid.gridFace(state.facing)));
+            /*state.lightCoords = LightCoordsUtil.getLightCoords(holder.getLevel(), holder.getBlockPos().relative(RequestorGrid.gridFace(state.facing)));
+            *///?} else
+            state.lightCoords = net.minecraft.client.renderer.LevelRenderer.getLightCoords(holder.getLevel(), holder.getBlockPos().relative(RequestorGrid.gridFace(state.facing)));
         }
         RequestPattern pattern = holder.pattern();
         state.slots = pattern.size();
@@ -98,8 +98,8 @@ public class RequestorRenderer<T extends BlockEntity & PatternHolder> implements
         poseStack.pushPose();
         // Into the model's frame: the blockstate turns by y then x, clockwise (negative), round the block's centre
         poseStack.translate(0.5, 0.5, 0.5);
-        poseStack.rotate(Axis.YP.rotationDegrees(-rotation[1]));
-        poseStack.rotate(Axis.XP.rotationDegrees(-rotation[0]));
+        poseStack.mulPose(Axis.YP.rotationDegrees(-rotation[1]));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-rotation[0]));
         poseStack.translate(-0.5, -0.5, -0.5);
         Font font = Minecraft.getInstance().font;
         for (int slot = 0; slot < state.slots; slot++)
@@ -138,8 +138,8 @@ public class RequestorRenderer<T extends BlockEntity & PatternHolder> implements
     {
         poseStack.pushPose();
         poseStack.translate(x * PX, 1f + lift * PX, z * PX);
-        poseStack.rotate(Axis.XP.rotationDegrees(90));
-        poseStack.rotate(Axis.ZP.rotationDegrees(180));
+        poseStack.mulPose(Axis.XP.rotationDegrees(90));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(180));
         poseStack.scale(size * PX, size * PX, 0.05f * PX * 16);
         item.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
         poseStack.popPose();
@@ -154,7 +154,7 @@ public class RequestorRenderer<T extends BlockEntity & PatternHolder> implements
         float scale = TEXT_HEIGHT * PX / font.lineHeight;
         poseStack.pushPose();
         poseStack.translate(x * PX, 1f + 0.5f * PX, z * PX);
-        poseStack.rotate(Axis.XP.rotationDegrees(-90));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-90));
         poseStack.scale(scale, -scale, scale);
         // POLYGON_OFFSET: drawn a touch in front of what's under it (like sign text), so it never flickers
         collector.submitText(poseStack, -font.width(text), -font.lineHeight, text, false, Font.DisplayMode.POLYGON_OFFSET,

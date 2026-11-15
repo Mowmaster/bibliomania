@@ -71,9 +71,17 @@ public class Bibliomania {
         modEventBus.addListener(this::addCreative);
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
+        // Gameplay settings (Bestiary timers), per world and sent to players: see ServerConfig.
+        // Stonecutter: 26.3's FML renamed the config types: COMMON -> LOCAL, SERVER -> SYNCED (26.1 keeps SERVER
+        // configs in <world>/serverconfig/)
+        //? if >=26.3 {
         modContainer.registerConfig(ModConfig.Type.LOCAL, Config.SPEC);
-        // Gameplay settings (Bestiary timers), per world and sent to players: see ServerConfig
-        modContainer.registerConfig(ModConfig.Type.SYNCED, ServerConfig.SPEC);    }
+        modContainer.registerConfig(ModConfig.Type.SYNCED, ServerConfig.SPEC);
+        //?} else {
+        /*modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
+        *///?}
+    }
 
     private void commonSetup(FMLCommonSetupEvent event) {
         // Some common setup code

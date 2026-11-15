@@ -28,6 +28,21 @@ stonecutter {
     replacements.string(current.parsed.matches('>=26.2')) {
         replace 'Minecraft.getInstance().setScreen(', 'Minecraft.getInstance().gui.setScreen('
     }
+    // 26.2 moved the vanilla entity types from EntityType to EntityTypes. Each one used is listed in full, because a
+    // plain 'EntityType.' would also catch EntityType.Builder and the like when switching back. Add new ones here.
+    // (The import line is a version comment in each file.)
+    replacements.string(current.parsed.matches('>=26.2')) {
+        ['PIGLIN', 'VILLAGER', 'WANDERING_TRADER', 'ZOMBIE', 'SKELETON', 'WITHER_SKELETON', 'CREEPER', 'ENDER_DRAGON'].each {
+            replace "EntityType.${it}", "EntityTypes.${it}"
+        }
+    }
+    // 26.3: HolderSetCodec moved package, PushReaction.NORMAL became PUSH_PULL, and Entity#hurtMarked ("send my
+    // motion to clients") became syncVelocity
+    replacements.string(current.parsed.matches('>=26.3')) {
+        replace 'net.minecraft.resources.HolderSetCodec', 'net.minecraft.core.registries.codec.HolderSetCodec'
+        replace 'PushReaction.NORMAL', 'PushReaction.PUSH_PULL'
+        replace 'orb.hurtMarked', 'orb.syncVelocity'
+    }
 }
 
 // Resources that differ between versions (data whose format changed): versions/<v>/resources holds this version's
