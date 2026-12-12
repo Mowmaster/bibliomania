@@ -1,6 +1,7 @@
 package com.mowmaster.bibliomania.Blocks.BreakfastBook;
 
 import com.mowmaster.bibliomania.BibliomaniaReferences;
+import com.mowmaster.bibliomania.Items.ActivatableBook;
 import com.mowmaster.bibliomania.Blocks.Book.BookItem;
 import com.mowmaster.bibliomania.Items.DataComponentRegistry;
 import com.mowmaster.mowlib.paging.PagedContents;
@@ -229,5 +230,9 @@ public class BreakfastBookItem extends BookItem
             tooltip.accept(Component.translatable("tooltip." + BibliomaniaReferences.MODID + ".breakfast_book.uses",
                     page + 1, item.getHoverName(), left > 0 ? left : uses, uses).withStyle(ChatFormatting.GRAY));
         }
+        // Hold the activation key to eat without touching the looked-at block (ClientSide/BreakfastKeyEating).
+        // Component.keybind: shows whatever key the activation key is bound to.
+        tooltip.accept(Component.translatable("tooltip." + BibliomaniaReferences.MODID + ".breakfast_book.key",
+                Component.keybind(ActivatableBook.TOGGLE_KEY)).withStyle(ChatFormatting.DARK_GRAY));
     }
 }

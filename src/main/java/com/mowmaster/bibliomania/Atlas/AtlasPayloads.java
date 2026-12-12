@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.ArrayList;
@@ -26,12 +27,16 @@ import java.util.UUID;
 //   or when their layer changes
 // - Request (client -> server): "send me this Atlas's explored tiles near me" (when the Atlas or the dimension
 //   changes, or after walking a long way). The server picks the layer: where the player is.
+// - RequestAll (client -> server): "send me every explored tile of this Atlas in my layer" (the full map screen,
+//   ClientSide/AtlasScreen). Sent in batches of BATCH tiles, added to what the client has (never `replace`).
 public final class AtlasPayloads
 {
     private AtlasPayloads() {}
 
     // How far (in chunks, each way) a request sends tiles: the map's widest view (64 pixels x 8 blocks) and some
     private static final int REQUEST_RADIUS = 18;
+    // Tiles per message for RequestAll (each about 260 bytes: a batch is well under a message's size limit)
+    private static final int BATCH = 512;
 
     public record Tile(long chunk, byte[] colors)
     {
@@ -76,7 +81,42 @@ public final class AtlasPayloads
         }
     }
 
+    public record RequestAll(UUID atlas) implements CustomPacketPayload
+    {
+        public static final Type<RequestAll> TYPE = new Type<>(Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "atlas_request_all"));
+        public static final StreamCodec<ByteBuf, RequestAll> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, RequestAll::atlas,
+                RequestAll::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
     // ---- Server ----
+
+    // Every explored tile of the Atlas in the player's layer, in batches (only an Atlas the player carries, and only a
+    // map it has unlocked)
+    public static void handleRequestAll(RequestAll request, IPayloadContext context)
+    {
+        if (!(context.player() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel level)) return;
+        if (!AtlasItem.carries(player, request.atlas())) return;
+        int layer = AtlasExplorer.layer(level, player, request.atlas(), false);
+        Map<Long, byte[]> tiles = AtlasSavedData.get(level).tiles(request.atlas(), layer);
+        List<Tile> batch = new ArrayList<>();
+        for (Map.Entry<Long, byte[]> entry : tiles.entrySet())
+        {
+            batch.add(new Tile(entry.getKey(), entry.getValue().clone()));
+            if (batch.size() == BATCH)
+            {
+                PacketDistributor.sendToPlayer(player, new Tiles(request.atlas(), level.dimension(), layer, false, batch));
+                batch = new ArrayList<>();
+            }
+        }
+        if (!batch.isEmpty()) PacketDistributor.sendToPlayer(player, new Tiles(request.atlas(), level.dimension(), layer, false, batch));
+    }
 
     // Only an Atlas the player carries; the server works out their layer and sends what's explored round them
     public static void handleRequest(Request request, IPayloadContext context)

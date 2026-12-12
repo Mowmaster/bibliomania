@@ -1,0 +1,172 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.crafting.knife.title"
+  },
+  "items": [
+    "bibliomania:knifepart_blade_stone",
+    "bibliomania:knifepart_handle_oak",
+    "bibliomania:knife_stone"
+  ],
+  "steps": [
+    {
+      "type": "show",
+      "pos": [
+        1,
+        1,
+        2
+      ],
+      "state": "minecraft:stone",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        3,
+        1,
+        2
+      ],
+      "state": "minecraft:oak_log",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.knife.1"
+      },
+      "ticks": 90,
+      "point": [
+        1.5,
+        2,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "click",
+      "point": [
+        1.5,
+        2,
+        2.5
+      ],
+      "button": "right",
+      "ticks": 50,
+      "item": "minecraft:flint"
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "item",
+      "id": "blade",
+      "item": "bibliomania:knifepart_blade_stone",
+      "at": [
+        1.5,
+        2.3,
+        2.5
+      ],
+      "ticks": 15,
+      "lasts": -1,
+      "from": [
+        1.5,
+        2,
+        2.5
+      ],
+      "spin": true
+    },
+    {
+      "type": "idle",
+      "ticks": 30
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.knife.2"
+      },
+      "ticks": 80,
+      "point": [
+        3.5,
+        2,
+        2.5
+      ],
+      "side": "left"
+    },
+    {
+      "type": "idle",
+      "ticks": 80
+    },
+    {
+      "type": "click",
+      "point": [
+        3.5,
+        2,
+        2.5
+      ],
+      "button": "right",
+      "ticks": 50,
+      "item": "minecraft:flint"
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "item",
+      "id": "handle",
+      "item": "bibliomania:knifepart_handle_oak",
+      "at": [
+        3.5,
+        2.3,
+        2.5
+      ],
+      "ticks": 15,
+      "lasts": -1,
+      "from": [
+        3.5,
+        2,
+        2.5
+      ],
+      "spin": true
+    },
+    {
+      "type": "idle",
+      "ticks": 30
+    },
+    {
+      "type": "remove",
+      "id": "blade"
+    },
+    {
+      "type": "remove",
+      "id": "handle"
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.knife.3"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "bibliomania:knifepart_handle_oak",
+        "bibliomania:knifepart_blade_stone"
+      ],
+      "result": "bibliomania:knife_stone",
+      "shapeless": true,
+      "ticks": 110
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    }
+  ]
+}

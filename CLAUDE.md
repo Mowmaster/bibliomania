@@ -27,8 +27,11 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   when more than 4 blocks under the ground (always in the Nether), showing each column's highest floor in the slice.
   Underground, the Nether and the End must be unlocked per Atlas (`AtlasUnlocks`: right-click an unlock item; item
   data map `bibliomania:atlas_unlock`, which other mods can add to; the items are in dungeon/fortress/end city loot
-  via `neoforge:add_table` loot modifiers). Zoom and markers (points of interest, banners, lodestones) in
-  `bibliomania:atlas`. Sits on Bookcases/Chiseled Bookshelves (no storage), skipped by lecterns.
+  via `neoforge:add_table` loot modifiers; the Atlas itself is in cartographers' village chests the same way,
+  `loot_modifiers/atlas_village.json`). Zoom and markers (points of interest, banners, lodestones) in
+  `bibliomania:atlas`. Right-click at nothing opens the full map (`ClientSide/AtlasScreen`: drag, scroll zoom, marker
+  tooltips; `AtlasPayloads.RequestAll` sends every explored tile). Sits on Bookcases/Chiseled Bookshelves (no
+  storage), skipped by lecterns.
 - **Death book** (`DeathBookHandler`, Bibliomania-only): on player death, places itself and stores all drops plus the
   player's head.
 - **Crafting chain**: knife parts by knapping (flint in both hands on stone / a log: MowLib Dual Handed recipes in
@@ -47,6 +50,12 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   - Temporary mobs: `MobBookActions.createTemporary` (ID -1, never added to the world).
   - Timers and amounts: `ServerConfig` (`ModConfig.Type.SYNCED`, `<world>/syncedconfig/bibliomania-server.toml`).
 
+- **Breakfast Club**: holding MowLib's activation key eats the selected food without using the looked-at block
+  (`ClientSide/BreakfastKeyEating`: a `ClientActivations` start, then keyUse reported down while the key is held).
+- **Guides** (MowLib `guide/`): JSON scenes in `assets/bibliomania/guides/` (one per functional item or group), words
+  under `guide.bibliomania.<scene>.*` in `en_us.json`. Hold G over an item in any screen. Add a scene for each new
+  item that does something.
+
 - **Library** (`Blocks/Library/`, `Blocks/CardCatalog/`, `Blocks/Lectern/`, `Blocks/Deposit/`, `Blocks/Requestor/`):
   a Library Controller finds its members (`LibraryMember` block entities) through touching blocks and Librarian's Quill
   links; the Librarian's Seal locks settings. Bookcases hold the storage books; Card Catalog drawers pick what the
@@ -54,6 +63,8 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   Requestor (9-item pattern, on a redstone pulse into the container in front) and the Storage Dispenser (one item,
   used like a Dispenser) take things out. `LibraryDeposit` has the shared in/out code. The Bookbinder's Bone Folder
   turns Bibliomania blocks to face the side clicked.
+  A Reading Lectern showing a whole book with pages of its own (a Ledger) has a second pair of arrows drawn on the
+  book (`ReadingLecternBlock.BOOK_ARROWS`) that turn the book's pages, sealed or not; sneak + page keys do the same.
   Fill order: `LibraryPriority` (Priority Scroll; Bookcases 0-1000, Chiseled Bookshelves default 100 in their block
   entity's persistent data, storage books 0-100 within their Bookcase, kept on the item as `bibliomania:priority`).
 
@@ -86,7 +97,7 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - Depends on MowLib (mod id `mowlib`, package `com.mowmaster.mowlib`), bundled with Jar-in-Jar from mavenLocal.
   MowLib publishes one artifact per Minecraft version: `com.mowmaster.mowlib:mowlib-26.3` and `mowlib-26.1.2`;
   build.gradle asks for `mowlib-${minecraft_version}`, so each version of this mod bundles the matching one (range
-  `[0.0.5,1.0.0)`, prefer `0.0.5`). MowLib's `CHANGELOG.md` lists what each alpha
+  `[0.0.7,1.0.0)`, prefer `0.0.7`). MowLib's `CHANGELOG.md` lists what each alpha
   changes for mods. Source: `Mowmaster/MowLib`, branch
   `NeoForge-26x`. To update: publish MowLib for both versions (`gradlew publishToMavenLocal` there builds every version), then raise `prefer` (and the ranges in
   build.gradle and neoforge.mods.toml if the new version is required).
@@ -128,7 +139,7 @@ Set up the same way as MowLib.
   - Data/asset files that differ: a copy at the same path under `versions/<v>/resources/`, which replaces the shared
     file in that version's jar (`processResources` in build.gradle). Shared resources are written for 26.3. Now:
     loot condition format (26.3: one `"condition": {"type": ...}`; 26.1: `"conditions": [{"condition": ...}]`) in the
-    six Library block loot tables and the three Atlas unlock loot modifiers. Change both copies together.
+    six Library block loot tables, the three Atlas unlock loot modifiers and `atlas_village`. Change both copies together.
 - Every change must compile for every version. I build each version and paste errors. Look up the older version's
   API in NeoForge's `26.1.x` branch and the primers (`primers/26.2`, `26.3` say what changed since 26.1).
 

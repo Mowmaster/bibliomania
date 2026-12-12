@@ -1,0 +1,97 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.breakfast_book.title"
+  },
+  "items": [
+    "bibliomania:breakfast_book"
+  ],
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.breakfast_book.1"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:breakfast_book",
+        [],
+        {
+          "id": "minecraft:bread",
+          "count": 16
+        }
+      ],
+      "ticks": 100,
+      "cursor": {
+        "id": "minecraft:bread",
+        "count": 16
+      },
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "show",
+      "pos": [
+        2,
+        1,
+        2
+      ],
+      "state": "minecraft:crafting_table",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.breakfast_book.2"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.breakfast_book.3"
+      },
+      "ticks": 110,
+      "point": [
+        2.5,
+        2,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "item",
+      "id": "bread",
+      "item": "minecraft:bread",
+      "at": [
+        2.5,
+        2.6,
+        3.6
+      ],
+      "ticks": 0,
+      "lasts": 60,
+      "spin": true
+    },
+    {
+      "type": "idle",
+      "ticks": 60
+    }
+  ]
+}

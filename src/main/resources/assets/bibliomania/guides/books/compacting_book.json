@@ -1,0 +1,80 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.compacting_book.title"
+  },
+  "items": [
+    "bibliomania:compacting_book"
+  ],
+  "plate": {
+    "width": 0
+  },
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.compacting_book.1"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:compacting_book",
+        [],
+        {
+          "id": "minecraft:iron_ingot",
+          "count": 20
+        }
+      ],
+      "ticks": 90,
+      "cursor": {
+        "id": "minecraft:iron_ingot",
+        "count": 20
+      },
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.compacting_book.2"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:compacting_book",
+        [],
+        []
+      ],
+      "ticks": 100,
+      "cursor": {
+        "id": "minecraft:iron_block",
+        "count": 2
+      },
+      "from": 0,
+      "to": 2,
+      "button": "right"
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.compacting_book.3"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    }
+  ]
+}

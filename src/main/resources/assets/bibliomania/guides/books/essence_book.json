@@ -1,0 +1,130 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.essence_book.title"
+  },
+  "items": [
+    "bibliomania:essence_book"
+  ],
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.essence_book.1"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    },
+    {
+      "type": "show",
+      "pos": [
+        2,
+        1,
+        2
+      ],
+      "state": "minecraft:spawner",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.essence_book.2"
+      },
+      "ticks": 100,
+      "point": [
+        2.5,
+        2,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "click",
+      "point": [
+        2.5,
+        2,
+        2.5
+      ],
+      "button": "right",
+      "ticks": 40,
+      "item": "bibliomania:essence_book"
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "hide",
+      "pos": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.essence_book.3"
+      },
+      "ticks": 100
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "show",
+      "pos": [
+        2,
+        1,
+        2
+      ],
+      "state": "bibliomania:essence_book[facing=south]",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.essence_book.4"
+      },
+      "ticks": 120,
+      "point": [
+        2.5,
+        1.06,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.essence_book.5"
+      },
+      "ticks": 100
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    }
+  ]
+}

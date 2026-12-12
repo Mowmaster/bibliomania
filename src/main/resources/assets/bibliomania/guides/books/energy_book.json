@@ -1,0 +1,67 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.energy_book.title"
+  },
+  "items": [
+    "bibliomania:energy_book"
+  ],
+  "steps": [
+    {
+      "type": "show",
+      "pos": [
+        2,
+        1,
+        2
+      ],
+      "state": "bibliomania:energy_book[facing=south]",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.energy_book.1"
+      },
+      "ticks": 100,
+      "point": [
+        2.5,
+        1.06,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.energy_book.2"
+      },
+      "ticks": 110,
+      "point": [
+        2.5,
+        1.06,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.energy_book.3"
+      },
+      "ticks": 100
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    }
+  ]
+}

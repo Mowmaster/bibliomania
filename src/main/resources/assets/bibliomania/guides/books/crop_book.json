@@ -1,0 +1,102 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.crop_book.title"
+  },
+  "items": [
+    "bibliomania:crop_book"
+  ],
+  "plate": {
+    "width": 0
+  },
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crop_book.1"
+      },
+      "ticks": 90
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:crop_book",
+        [],
+        "minecraft:dirt"
+      ],
+      "ticks": 80,
+      "cursor": "minecraft:dirt",
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 80
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crop_book.2"
+      },
+      "ticks": 80
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:crop_book",
+        [],
+        {
+          "id": "minecraft:wheat_seeds",
+          "count": 8
+        }
+      ],
+      "ticks": 80,
+      "cursor": "minecraft:wheat_seeds",
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 80
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crop_book.3"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:crop_book",
+        [],
+        {
+          "id": "minecraft:bone_meal",
+          "count": 8
+        }
+      ],
+      "ticks": 90,
+      "cursor": {
+        "id": "minecraft:bone_meal",
+        "count": 8
+      },
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crop_book.4"
+      },
+      "ticks": 130
+    },
+    {
+      "type": "idle",
+      "ticks": 130
+    }
+  ]
+}

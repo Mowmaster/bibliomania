@@ -14,7 +14,7 @@ public final class BibliomaniaNetwork
 {
     private BibliomaniaNetwork() {}
 
-    private static final String VERSION = "9"; // ... 7: atlas; 8: atlas layers; 9: keys and the reading HUD moved to MowLib
+    private static final String VERSION = "10"; // ... 7: atlas; 8: atlas layers; 9: keys and the reading HUD moved to MowLib; 10: atlas full map
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event)
@@ -23,5 +23,6 @@ public final class BibliomaniaNetwork
         // The Atlas: tiles to the client, requests and marks from it
         registrar.playToClient(AtlasPayloads.Tiles.TYPE, AtlasPayloads.Tiles.STREAM_CODEC, AtlasPayloads::handleTiles);
         registrar.playToServer(AtlasPayloads.Request.TYPE, AtlasPayloads.Request.STREAM_CODEC, AtlasPayloads::handleRequest);
+        registrar.playToServer(AtlasPayloads.RequestAll.TYPE, AtlasPayloads.RequestAll.STREAM_CODEC, AtlasPayloads::handleRequestAll);
     }
 }

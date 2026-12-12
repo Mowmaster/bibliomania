@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.EnumMap;
 import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
+import com.mowmaster.mowlib.paging.IPageable;
 import com.mowmaster.mowlib.paging.PageArrows;
 import com.mowmaster.mowlib.tint.IColorableBlock;
 import com.mowmaster.mowlib.util.CBPixelBox;
@@ -50,6 +51,9 @@ import org.jetbrains.annotations.Nullable;
 //   right-click with an empty hand: takes the card out.
 // - Arrows on the top (or MowLib's page keys while looking at it): turn through every page of every book in the
 //   linked cases (ReadingLecternBlockEntity). Sneak + an arrow turns the open book's own pages (a Ledger's trades).
+// - A whole book with pages of its own open (a Ledger: its trades): the arrows drawn on that book turn the book's
+//   pages, the lectern's own arrows (at the desk's front corners) turn the lectern's. The book's arrows work while
+//   sealed too: choosing a trade isn't a setting.
 // - Right-click with anything else: on a page of items it's stored in the linked cases' item books; with a whole book
 //   open the lectern is that book (LecternActions), and only the book's own action happens (nothing if it can't use
 //   the item, which stays in the hand). An empty hand on a whole book too (a Book of Experience stores your levels).
@@ -89,6 +93,16 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
     private static final PageArrows ARROWS = new PageArrows(
             new CBPixelBox(1.5, 0, 0.5, 5.5, 16, 5.5),
             new CBPixelBox(10.5, 0, 0.5, 14.5, 16, 5.5),
+            true);
+
+    // The open book's own arrows, where the book drawn on the desk has them (ClientSide/ReadingLecternRenderer: the
+    // book turned half round and shrunk to 0.6 round the middle, so its far-corner arrows (PageArrows.BOOK_CORNERS)
+    // land in front of the middle, at about x 3-5 and 11-13, z 4-6, as modelled facing north). Its back arrow ends up
+    // on the east (the reader's left, as on a placed book), half a pixel bigger each way. Checked before the
+    // lectern's own arrows, which they overlap.
+    private static final PageArrows BOOK_ARROWS = new PageArrows(
+            new CBPixelBox(10.8, 0, 3.6, 13.6, 16, 6.4),
+            new CBPixelBox(2.4, 0, 3.6, 5.2, 16, 6.4),
             true);
 
     public ReadingLecternBlock(Properties properties)
@@ -240,6 +254,12 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
         return InteractionResult.SUCCESS;
     }
 
+    // A book whose own pages can turn (a Ledger with more than one trade)
+    private static boolean hasOwnPages(ItemStack book)
+    {
+        return book.getItem() instanceof IPageable pageable && pageable.getPageCount(book) > 1;
+    }
+
     // An area or locations card in the offhand: in it goes (whatever the main hand holds), and any card the lectern had
     // comes back. Checked first on every right-click, so the main hand's item isn't stored instead.
     private static boolean insertCard(Level level, BlockPos pos, Player player, ReadingLecternBlockEntity lectern)
@@ -258,9 +278,24 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
         return true;
     }
 
-    // An arrow: the lectern's pages, or with sneak the open book's own (a Ledger's trades)
+    // An arrow: the open book's own (on the book drawn on the desk), else the lectern's pages, or with sneak the open
+    // book's own pages (a Ledger's trades)
     private static boolean turnPage(BlockState state, Level level, BlockPos pos, Player player, ReadingLecternBlockEntity lectern, BlockHitResult hitResult)
     {
+        // The book's arrows: only when a whole book with pages of its own is open (showsWholeBook and the shown book
+        // are synced, so both sides agree). Sealed or not.
+        if (lectern.showsWholeBook() && hasOwnPages(lectern.getShownBook()))
+        {
+            int bookTurn = BOOK_ARROWS.arrowAt(state.getValue(FACING), hitResult);
+            if (bookTurn != 0)
+            {
+                if (level instanceof ServerLevel serverLevel && LecternActions.turnBookPage(serverLevel, bookTurn, lectern))
+                {
+                    PageArrows.playTurnSound(level, pos);
+                }
+                return true;
+            }
+        }
         // Sealed: no arrows (and the pages don't turn)
         if (state.getValue(LOCKED)) return false;
         int turn = ARROWS.arrowAt(state.getValue(FACING), hitResult);

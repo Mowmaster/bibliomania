@@ -1,0 +1,51 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.reading_glasses.title"
+  },
+  "items": [
+    "bibliomania:reading_glasses"
+  ],
+  "steps": [
+    {
+      "type": "show",
+      "pos": [
+        2,
+        1,
+        2
+      ],
+      "state": "bibliomania:bookcase[facing=south]",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.reading_glasses.1"
+      },
+      "ticks": 120,
+      "point": [
+        2.5,
+        1.5,
+        3
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.reading_glasses.2"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    }
+  ]
+}

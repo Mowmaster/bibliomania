@@ -1,0 +1,48 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.atlas.seals.title"
+  },
+  "items": [
+    "bibliomania:atlas_unlock_underground",
+    "bibliomania:atlas_unlock_nether",
+    "bibliomania:atlas_unlock_end"
+  ],
+  "plate": {
+    "width": 0
+  },
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.atlas.seals.1"
+      },
+      "ticks": 90
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.atlas.seals.2"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.atlas.seals.3"
+      },
+      "ticks": 130
+    },
+    {
+      "type": "idle",
+      "ticks": 130
+    }
+  ]
+}

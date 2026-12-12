@@ -25,6 +25,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import com.mowmaster.bibliomania.Atlas.AtlasItem;
+import com.mowmaster.bibliomania.ClientSide.AtlasScreen;
+import com.mowmaster.bibliomania.ClientSide.BreakfastKeyEating;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
@@ -49,6 +52,10 @@ public class BibliomaniaClient {
         // Some client setup code
         Bibliomania.LOGGER.info("HELLO FROM CLIENT SETUP");
         Bibliomania.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+        // Right-clicking an Atlas at nothing opens its full map
+        AtlasItem.setMapOpener(atlas -> Minecraft.getInstance().gui.setScreen(new AtlasScreen(atlas)));
+        // The activation key eats from a held Breakfast Club
+        BreakfastKeyEating.register();
     }
 
     // MowLib registers the tint sources (for every IColorableBlock), the page tooltip, the paged_fullness item

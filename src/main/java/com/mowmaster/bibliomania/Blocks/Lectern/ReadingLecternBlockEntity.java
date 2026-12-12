@@ -336,9 +336,10 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
     @Override
     public void turnPage(int direction)
     {
+        // A sneaking reader turns the open book's own pages (a Ledger's trades), sealed or not: not a setting
+        if (level instanceof ServerLevel serverLevel && sneakingReader(serverLevel) && LecternActions.turnBookPage(serverLevel, direction, this)) return;
         // Sealed: it stays where it is
         if (isLocked()) return;
-        if (level instanceof ServerLevel serverLevel && sneakingReader(serverLevel) && LecternActions.turnBookPage(serverLevel, direction, this)) return;
         IPageHolder.super.turnPage(direction);
     }
 

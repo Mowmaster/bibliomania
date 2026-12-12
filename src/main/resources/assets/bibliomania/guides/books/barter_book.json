@@ -1,0 +1,64 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.barter_book.title"
+  },
+  "items": [
+    "bibliomania:barter_book"
+  ],
+  "plate": {
+    "width": 0
+  },
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.barter_book.1"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.barter_book.2"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:barter_book",
+        [],
+        {
+          "id": "minecraft:gold_ingot",
+          "count": 64
+        }
+      ],
+      "ticks": 100,
+      "cursor": {
+        "id": "minecraft:gold_ingot",
+        "count": 64
+      },
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.barter_book.3"
+      },
+      "ticks": 100
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    }
+  ]
+}

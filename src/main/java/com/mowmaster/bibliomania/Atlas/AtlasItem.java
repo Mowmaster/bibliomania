@@ -21,7 +21,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.block.AbstractBannerBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
@@ -38,6 +40,8 @@ import java.util.function.Consumer;
 // - Sneak + right-click a block, or the activation key on one: marks it as a point of interest (its item as the icon);
 //   again to unmark
 // - Right-click a banner: marks it (its colour and name), like a vanilla map; a lodestone: marks it with an X
+// - Right-click while not looking at a block: opens the full map (ClientSide/AtlasScreen), dragged round and zoomed,
+//   with every marker in this dimension (hover one for where it is)
 // Each Atlas keeps its own explored map (by its bibliomania:book_id, given the first time it's carried) and markers.
 // It stands on Bookcases and Chiseled Bookshelves like a book, but holds no storage.
 public class AtlasItem extends Item implements IPageable, IActivatable
@@ -126,6 +130,27 @@ public class AtlasItem extends Item implements IPageable, IActivatable
             if (stack.getItem() instanceof AtlasItem && id.equals(stack.get(DataComponentRegistry.BOOK_ID.get()))) return true;
         }
         return false;
+    }
+
+    // ---- The full map ----
+
+    // Set by BibliomaniaClient: opens ClientSide/AtlasScreen for an Atlas. Kept as a plain Consumer here so this class
+    // (loaded on servers too) never names a client-only class.
+    private static Consumer<ItemStack> mapOpener = atlas -> {};
+
+    public static void setMapOpener(Consumer<ItemStack> opener)
+    {
+        mapOpener = opener;
+    }
+
+    // Right-click with nothing in reach: the full map. getPlayerPOVHitResult: what the player's crosshair reaches (the
+    // way buckets look for a block); a block there means useOn already had its turn (marking), so nothing happens here.
+    @Override
+    public InteractionResult use(Level level, Player player, InteractionHand hand)
+    {
+        if (getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() == HitResult.Type.BLOCK) return InteractionResult.PASS;
+        if (level.isClientSide()) mapOpener.accept(player.getItemInHand(hand));
+        return InteractionResult.SUCCESS;
     }
 
     // ---- Marking ----

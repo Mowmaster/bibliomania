@@ -1,0 +1,188 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.builder_book.title"
+  },
+  "items": [
+    "bibliomania:builder_book"
+  ],
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.builder_book.1"
+      },
+      "ticks": 100
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:builder_book",
+        [],
+        {
+          "id": "minecraft:oak_planks",
+          "count": 64
+        }
+      ],
+      "ticks": 90,
+      "cursor": {
+        "id": "minecraft:oak_planks",
+        "count": 64
+      },
+      "from": 2,
+      "to": 0
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "show",
+      "pos": [
+        1,
+        1,
+        2
+      ],
+      "state": "minecraft:stone",
+      "ticks": 10,
+      "to": [
+        3,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.builder_book.2"
+      },
+      "ticks": 100,
+      "point": [
+        1.5,
+        2,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "click",
+      "point": [
+        1.5,
+        2,
+        2.5
+      ],
+      "button": "right",
+      "ticks": 30,
+      "item": "bibliomania:builder_book"
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        1,
+        2,
+        2
+      ],
+      "state": "minecraft:oak_planks",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.builder_book.3"
+      },
+      "ticks": 100,
+      "point": [
+        2.5,
+        2,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "click",
+      "point": [
+        2.5,
+        2,
+        2.5
+      ],
+      "button": "right",
+      "ticks": 30,
+      "item": "bibliomania:builder_book"
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        2,
+        2,
+        2
+      ],
+      "state": "minecraft:cobblestone",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "click",
+      "point": [
+        3.5,
+        2,
+        2.5
+      ],
+      "button": "right",
+      "ticks": 30,
+      "item": "bibliomania:builder_book"
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        3,
+        2,
+        2
+      ],
+      "state": "minecraft:oak_planks",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.builder_book.4"
+      },
+      "ticks": 90
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    }
+  ]
+}

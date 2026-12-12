@@ -1,0 +1,216 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.crafting.fibers.title"
+  },
+  "items": [
+    "bibliomania:fibers_grass",
+    "bibliomania:fibers_wool",
+    "bibliomania:thread_twisted_grass",
+    "bibliomania:thread_twisted_wool",
+    "bibliomania:weave_grass",
+    "bibliomania:weave_wool",
+    "bibliomania:bookblock_starter"
+  ],
+  "steps": [
+    {
+      "type": "show",
+      "pos": [
+        2,
+        1,
+        2
+      ],
+      "state": "minecraft:short_grass",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.fibers.1"
+      },
+      "ticks": 100,
+      "point": [
+        2.5,
+        1.5,
+        2.5
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 100
+    },
+    {
+      "type": "click",
+      "point": [
+        2.5,
+        1.5,
+        2.5
+      ],
+      "button": "left",
+      "ticks": 40,
+      "item": "bibliomania:knife_stone"
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "hide",
+      "pos": [
+        2,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "item",
+      "id": "fiber",
+      "item": "bibliomania:fibers_grass",
+      "at": [
+        2.5,
+        1.2,
+        2.5
+      ],
+      "ticks": 10,
+      "lasts": -1,
+      "from": [
+        2.5,
+        1.5,
+        2.5
+      ],
+      "spin": true
+    },
+    {
+      "type": "idle",
+      "ticks": 40
+    },
+    {
+      "type": "remove",
+      "id": "fiber"
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.fibers.2"
+      },
+      "ticks": 90
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "minecraft:string",
+        "bibliomania:knife_stone"
+      ],
+      "result": "bibliomania:fibers_wool",
+      "shapeless": true,
+      "ticks": 90
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.fibers.3"
+      },
+      "ticks": 80
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "bibliomania:fibers_grass",
+        "bibliomania:fibers_grass"
+      ],
+      "result": "bibliomania:thread_twisted_grass",
+      "shapeless": true,
+      "ticks": 80
+    },
+    {
+      "type": "idle",
+      "ticks": 80
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.fibers.4"
+      },
+      "ticks": 80
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "bibliomania:thread_twisted_grass",
+        "bibliomania:thread_twisted_grass",
+        "bibliomania:thread_twisted_grass",
+        "bibliomania:thread_twisted_grass"
+      ],
+      "result": "bibliomania:weave_grass",
+      "shapeless": true,
+      "ticks": 80
+    },
+    {
+      "type": "idle",
+      "ticks": 80
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.fibers.5"
+      },
+      "ticks": 80
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "bibliomania:knife_stone"
+      ],
+      "result": "bibliomania:bookblock_starter",
+      "shapeless": true,
+      "ticks": 80
+    },
+    {
+      "type": "idle",
+      "ticks": 80
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.crafting.fibers.6"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "bibliomania:weave_grass",
+        "bibliomania:weave_grass",
+        "bibliomania:thread_twisted_grass",
+        "bibliomania:bookblock_starter",
+        [
+          "minecraft:copper_ingot",
+          "minecraft:iron_ingot",
+          "minecraft:gold_ingot"
+        ]
+      ],
+      "result": "bibliomania:grass_book",
+      "shapeless": true,
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    }
+  ]
+}

@@ -204,7 +204,8 @@ public final class AtlasHud
         graphics.pose().popMatrix();
     }
 
-    private static void drawMarker(GuiGraphicsExtractor graphics, Font font, AtlasData.Marker marker, int x, int z)
+    // Also used by AtlasScreen
+    static void drawMarker(GuiGraphicsExtractor graphics, Font font, AtlasData.Marker marker, int x, int z)
     {
         switch (marker.kind())
         {
@@ -238,7 +239,7 @@ public final class AtlasHud
     }
 
     // Text at NAME_SCALE, centred under (x, top), on a see-through dark backing (as a vanilla map labels banners)
-    private static void drawName(GuiGraphicsExtractor graphics, Font font, Component name, int x, int top)
+    static void drawName(GuiGraphicsExtractor graphics, Font font, Component name, int x, int top)
     {
         FormattedCharSequence text = name.getVisualOrderText();
         int width = font.width(text);
