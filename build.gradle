@@ -164,8 +164,8 @@ dependencies {
     // the one matching this version's minecraft_version. Double quotes: Groovy only fills in ${...} inside "...".
     jarJar(implementation(group: 'com.mowmaster.mowlib', name: "mowlib-${minecraft_version}")) {
         version {
-            strictly '[0.0.5,1.0.0)'
-            prefer '0.0.5'
+            strictly '[0.0.7,1.0.0)'
+            prefer '0.0.7'
         }
     }
 

@@ -7,12 +7,14 @@ import com.mowmaster.bibliomania.Blocks.Library.LibraryLockable;
 import com.mowmaster.mowlib.paging.IPagedStorageItem;
 import com.mowmaster.mowlib.paging.PagedContents;
 import com.mowmaster.mowlib.registry.MowLibDataComponents;
+import com.mowmaster.mowlib.storage.StorageInteractions;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.ResourceStack;
 import java.util.ArrayList;
 import java.util.List;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
+import com.mowmaster.bibliomania.Blocks.StorageBook.StorageBookItem;
 import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
 import com.mowmaster.mowlib.tint.IColorableBlock;
 import net.minecraft.core.BlockPos;
@@ -117,21 +119,40 @@ public class BookcaseBlock extends Block implements IColorableBlock
     public static final float BOOK_SCALE = 0.44f;
     // Between books, in model pixels
     public static final float BOOK_GAP = 0.15f;
-    // Thickness of books whose model doesn't change (Bestiary, Almanac, storage books...), in model pixels
+    // Thickness of books whose model doesn't change (Bestiary, Almanac...), in model pixels
     private static final float FIXED_THICKNESS = 5f;
     // A full book's thickness (size_9)
     private static final float MAX_THICKNESS = 10f;
+    // How thick the storage books' (fluid, energy, experience) item models are, in model pixels: the renderer stretches
+    // them from this to their bookThickness
+    public static final float STORAGE_MODEL_THICKNESS = 5f;
 
     // How thick a book is on a shelf, in model pixels. Item books go by how many of their pages hold something
     // (shelfFullness), so the shelf shows how many more different items each can take; the size follows their item
-    // models (mowlib:paged_fullness, one size per tenth: 1.5 px empty, then 2 to 10 px). The rest are 5 px, or 10 px
-    // for books in #bibliomania:thick_on_shelf.
+    // models (mowlib:paged_fullness, one size per tenth: 1.5 px empty, then 2 to 10 px). Storage books (fluid, energy,
+    // experience) go the same way by how full their storage is (their one model is stretched to fit: see
+    // storageModelStretch). The rest are 5 px, or 10 px for books in #bibliomania:thick_on_shelf.
     public static float bookThickness(ItemStack book)
     {
         if (book.is(BibliomaniaTags.THICK_ON_SHELF)) return MAX_THICKNESS;
+        if (book.getItem() instanceof StorageBookItem storage) return thicknessFor(Math.max(0f, storage.shelfFullness(book)));
         if (!(book.getItem() instanceof IPagedStorageItem)) return FIXED_THICKNESS;
-        int size = Math.clamp((int) Math.floor(shelfFullness(book) * 10 + 1e-4), 0, 9);
+        return thicknessFor(shelfFullness(book));
+    }
+
+    // One size per tenth full: 1.5 px empty, then 2 to 10 px (the paged books' item model sizes)
+    private static float thicknessFor(float fullness)
+    {
+        int size = Math.clamp((int) Math.floor(fullness * 10 + 1e-4), 0, 9);
         return size == 0 ? 1.5f : size + 1;
+    }
+
+    // How much the renderer stretches a book's model along its thickness: storage books have one 5 px model, so it's
+    // stretched (or squashed) to their bookThickness; other books' models already have the right size (1)
+    public static float storageModelStretch(ItemStack book)
+    {
+        if (!(book.getItem() instanceof StorageBookItem) || book.is(BibliomaniaTags.THICK_ON_SHELF)) return 1f;
+        return bookThickness(book) / STORAGE_MODEL_THICKNESS;
     }
 
     // The share of an item book's pages that hold something, 0 to 1 (how full it is by kinds of item, not amount)
@@ -249,14 +270,20 @@ public class BookcaseBlock extends Block implements IColorableBlock
         }
         if (!isShelfBook(stack) || !(level.getBlockEntity(pos) instanceof BookcaseBlockEntity shelf)) return InteractionResult.TRY_WITH_EMPTY_HAND;
         int slot = slotAt(state, hitResult, shelf);
-        if (slot < 0 || !shelf.getBook(slot).isEmpty())
-        {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
-        }
+        if (slot < 0) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        // On a book: swap them (the held book goes on the shelf, the shelf's book into the hand, or the inventory when
+        // more books are held). Passing on with TRY_WITH_EMPTY_HAND here would run useWithoutItem, which takes the
+        // shelf's book into the hand and so replaced (deleted) the held one.
         if (!level.isClientSide())
         {
+            ItemStack taken = shelf.getBook(slot).copy();
             shelf.setBook(slot, stack.copyWithCount(1));
             stack.consume(1, player);
+            if (!taken.isEmpty())
+            {
+                if (player.getItemInHand(hand).isEmpty()) player.setItemInHand(hand, taken);
+                else StorageInteractions.giveToPlayer(player, taken);
+            }
             level.playSound(null, pos, SoundEvents.CHISELED_BOOKSHELF_INSERT, SoundSource.BLOCKS, 1f, 1f);
         }
         return InteractionResult.SUCCESS;
@@ -276,7 +303,10 @@ public class BookcaseBlock extends Block implements IColorableBlock
         {
             ItemStack book = shelf.getBook(slot).copy();
             shelf.setBook(slot, ItemStack.EMPTY);
-            player.setItemInHand(InteractionHand.MAIN_HAND, book);
+            // This also runs when the hand holds something that isn't a book (useItemOn passes it on): then the book
+            // goes to the inventory instead of replacing what's held
+            if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, book);
+            else StorageInteractions.giveToPlayer(player, book);
             level.playSound(null, pos, SoundEvents.CHISELED_BOOKSHELF_PICKUP, SoundSource.BLOCKS, 1f, 1f);
         }
         return InteractionResult.SUCCESS;

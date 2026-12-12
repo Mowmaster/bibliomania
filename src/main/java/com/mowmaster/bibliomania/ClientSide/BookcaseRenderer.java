@@ -70,6 +70,7 @@ public class BookcaseRenderer implements BlockEntityRenderer<BookcaseBlockEntity
             // shelfLook: item books drawn as thick as their pages used (BookcaseBlock#bookThickness)
             itemModelResolver.updateForTopItem(state.books[slot], BookcaseBlock.shelfLook(book), ItemDisplayContext.NONE, level, null, slot);
             state.thickness[slot] = book.isEmpty() ? 0f : BookcaseBlock.bookThickness(book);
+            state.stretch[slot] = book.isEmpty() ? 1f : BookcaseBlock.storageModelStretch(book);
         }
     }
 
@@ -107,6 +108,16 @@ public class BookcaseRenderer implements BlockEntityRenderer<BookcaseBlockEntity
             // (that half turn and the quarter turn to stand it up together: +90)
             poseStack.rotate(Axis.ZP.rotationDegrees(90));
             poseStack.rotate(Axis.YP.rotationDegrees(-90));
+            // Storage books: stretch the model's thickness (its y, as it lies flat) to how full the book is. The item
+            // renderer draws the model 0.5 lower (centred), so its bottom cover is at y = -0.5: stretch from there, so
+            // that cover stays where the layout above put it. (The last call applies first: move the cover to 0,
+            // stretch, move it back.)
+            if (state.stretch[slot] != 1f)
+            {
+                poseStack.translate(0, -0.5f, 0);
+                poseStack.scale(1f, state.stretch[slot], 1f);
+                poseStack.translate(0, 0.5f, 0);
+            }
             book.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
             cursor -= gap + width;
@@ -129,6 +140,8 @@ public class BookcaseRenderer implements BlockEntityRenderer<BookcaseBlockEntity
     {
         final ItemStackRenderState[] books = new ItemStackRenderState[BookcaseBlockEntity.SLOTS];
         final float[] thickness = new float[BookcaseBlockEntity.SLOTS];
+        // How much each book's model is stretched along its thickness (1 = as modelled)
+        final float[] stretch = new float[BookcaseBlockEntity.SLOTS];
         Direction facing = Direction.NORTH;
         float front;
         float floorTop;
