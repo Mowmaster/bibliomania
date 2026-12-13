@@ -32,8 +32,22 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   `bibliomania:atlas`. Right-click at nothing opens the full map (`ClientSide/AtlasScreen`: drag, scroll zoom, marker
   tooltips; `AtlasPayloads.RequestAll` sends every explored tile). Sits on Bookcases/Chiseled Bookshelves (no
   storage), skipped by lecterns.
-- **Death book** (`DeathBookHandler`, Bibliomania-only): on player death, places itself and stores all drops plus the
-  player's head.
+- **Death book** (`DeathBookHandler`): on player death, a Book of Death is placed holding all drops (Curios slots
+  included: Curios adds them to `LivingDropsEvent` at HIGHEST) plus the player's head.
+  - Free grave (`ServerConfig` `[death_book] freeGrave`, default true): no book needed. The block entity keeps a
+    `Grave` (owner, id, where each item was: inventory index or Curios slot), synced, so the owner's client draws a
+    beam (`ClientSide/GraveBeams`, MowLib `BeamRenderer` + `ClientLoadedBlockEntities`). On respawn the player gets a
+    Death Compass (`Items/DeathCompassItem`, `bibliomania:grave` + `lodestone_tracker`; from the
+    `PlayerAttachments.PENDING_GRAVE` attachment). Picking the grave up: no book, door-break sound, the owner gets
+    every item back in its slot (`Grave.restore`); anything removing it takes the compass away (`graveGone`).
+  - Off: only when the player carries a Book of Death (used up); picking it up spills the rest and gives the book back.
+- **First-join Atlas** (`Atlas/AtlasFirstJoin`, `[atlas] giveOnFirstJoin`, default true): players with no play time
+  get one; `PlayerAttachments.GOT_ATLAS` marks everyone so it only happens once.
+- **Curios** (optional, `Compat/`): `ExtraSlots` is the mod's view of extra slots (never names Curios);
+  `Compat/Curios/CuriosSlots` fills it, installed from the constructor behind `ModList.isLoaded("curios")`. Slots
+  are data: `data/bibliomania/curios/entities/bibliomania.json` (head + charm for players),
+  `data/curios/tags/item/head.json` (Reading Glasses) and `charm.json` (Atlas). An Atlas in a charm slot is the
+  carried one and shows the HUD; glasses in a head slot count for MowLib's `ReadingSight` (`addCondition`).
 - **Crafting chain**: knife parts by knapping (flint in both hands on stone / a log: MowLib Dual Handed recipes in
   `data/bibliomania/mowlib/dual_handed_recipe/`) -> `knife_stone`
   (MowLib `CraftingToolItem`, loses 1 durability per craft) -> fibers (grass: 20% from `#bibliomania:grass_fiber_plants`
@@ -109,6 +123,9 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - Don't edit MowLib from this project's session. If something belongs in MowLib, write it up as
   `mowlib-from-bibliomania.zip` (MowLib files + notes + migration notes), as before. MowLib builds for 26.3 and
   26.1.2 too: code moved there must compile for both (with version comments), and the notes list the API differences.
+- Curios: `compileOnly` its API jar and `localRuntime` the mod, from `maven.theillusivec4.top`, `curios_version` in
+  each `versions/<v>/gradle.properties` (26.3: 17.0.2, which needs NeoForge 26.3.0.97+; 26.1.2: 15.0.0). The calls
+  used are the same in both.
 - Old worlds: `Items/DataComponentRegistry` keeps the alias `bibliomania:book_contents` -> `mowlib:paged_contents`.
   Keep it (and its `register` call) as long as pre-MowLib worlds matter.
 

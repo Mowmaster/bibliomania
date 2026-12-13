@@ -20,6 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
@@ -35,7 +36,11 @@ import com.mowmaster.bibliomania.Items.DataComponentRegistry;
 import com.mowmaster.bibliomania.Items.RecipeRegistry;
 import com.mowmaster.bibliomania.Items.ItemRegistry;
 import com.mowmaster.bibliomania.EventHandlers.BibliomaniaBonusDrops;
+import com.mowmaster.bibliomania.EventHandlers.PlayerAttachments;
 import com.mowmaster.bibliomania.Reading.BibliomaniaReadings;
+import com.mowmaster.bibliomania.Compat.ExtraSlots;
+import com.mowmaster.bibliomania.Compat.Curios.CuriosSlots;
+import com.mowmaster.mowlib.reading.ReadingSight;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(Bibliomania.MODID)
@@ -60,6 +65,8 @@ public class Bibliomania {
         DataComponentRegistry.register(modEventBus);
         RecipeRegistry.register(modEventBus);
         CreativeTabRegistry.register(modEventBus);
+        // Data kept on players (the first-join Atlas, a Death Compass waiting for the respawn)
+        PlayerAttachments.register(modEventBus);
 
 
         // Register ourselves for server and other game events we are interested in.
@@ -69,6 +76,13 @@ public class Bibliomania {
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
+
+        // Curios (optional): its slots count as worn for the Atlas, the Reading Glasses and the Book of Death.
+        // ModList.isLoaded checks the mod id before any Curios class is loaded (see Compat/Curios/CuriosSlots).
+        if (ModList.get().isLoaded("curios")) CuriosSlots.install();
+        // Reading Glasses (or a Reading Goggles helmet) worn in an extra slot let the player read too. MowLib checks
+        // these conditions on both sides; without Curios the list is always empty.
+        ReadingSight.addCondition(player -> ExtraSlots.stacks(player).stream().anyMatch(ReadingSight::grantsReading));
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         // Gameplay settings (Bestiary timers), per world and sent to players: see ServerConfig.

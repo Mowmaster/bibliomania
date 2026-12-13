@@ -74,6 +74,14 @@ repositories {
             includeGroup 'com.mowmaster.mowlib'
         }
     }
+    // Curios (optional): its API to compile against, and the mod itself for dev runs
+    maven {
+        name = 'Curios'
+        url = 'https://maven.theillusivec4.top/'
+        content {
+            includeGroup 'top.theillusivec4.curios'
+        }
+    }
 }
 
 base {
@@ -168,6 +176,12 @@ dependencies {
             prefer '0.0.7'
         }
     }
+
+    // Curios, optional: Bibliomania compiles against its API jar only (compileOnly: not bundled, not required), and
+    // runs with the full mod in dev (localRuntime: not published as a dependency). curios_version is in each version's
+    // versions/<v>/gradle.properties (Curios builds per Minecraft version). Compat/Curios/CuriosSlots uses it.
+    compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}:api"
+    localRuntime "top.theillusivec4.curios:curios-neoforge:${curios_version}"
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

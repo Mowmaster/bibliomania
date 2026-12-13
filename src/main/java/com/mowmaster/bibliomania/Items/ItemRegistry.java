@@ -72,6 +72,11 @@ public class ItemRegistry {
     public static final DeferredItem<Item> ATLAS_UNLOCK_NETHER = CBITEMS.registerSimpleItem("atlas_unlock_nether");
     public static final DeferredItem<Item> ATLAS_UNLOCK_END = CBITEMS.registerSimpleItem("atlas_unlock_end");
 
+    // The Death Compass: given on respawn by the free grave (ServerConfig [death_book] freeGrave), points at the Book
+    // of Death and is gone once that book is (Items/DeathCompassItem). Not in the creative tab: it needs a grave.
+    public static final DeferredItem<DeathCompassItem> DEATH_COMPASS = CBITEMS.registerItem("death_compass",
+            properties -> new DeathCompassItem(properties.stacksTo(1)));
+
     // The Card Catalog's icon for an energy drawer (a red lightning bolt): only ever drawn, so not in the creative tab
     public static final DeferredItem<Item> ENERGY_ICON = CBITEMS.registerSimpleItem("energy_icon");
 

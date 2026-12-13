@@ -33,6 +33,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import com.mowmaster.bibliomania.EventHandlers.DeathBookHandler;
+import com.mowmaster.mowlib.blockentity.ClientLoadedBlockEntities;
+import com.mowmaster.mowlib.storage.StorageInteractions;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 // The block entity for every book. The pages are a MowLib PagedStorage (one item type per page, up to the block's
 // page capacity), the cover colour a MowLib CBTintData. IPageHolder lets MowLib's page keys turn the open page;
@@ -50,6 +57,9 @@ public class BookBlockEntity extends CBSyncedBlockEntity implements ITintHolder,
     // Where it comes among the books on its Bookcase (LibraryPriority); set while placed, kept on the item
     private int priority;
     private static final String TAG_PRIORITY = "priority";
+    // A Book of Death placed by the free grave: whose it is and where things were (Grave), or null
+    private @Nullable Grave grave;
+    private static final String TAG_GRAVE = "grave";
 
     public BookBlockEntity(BlockPos pos, BlockState state)
     {
@@ -210,12 +220,71 @@ public class BookBlockEntity extends CBSyncedBlockEntity implements ITintHolder,
         tints.collectItemColor(components);
     }
 
+    // ---- A free grave (Book of Death placed for a player who died: see DeathBookHandler) ----
+
+    public @Nullable Grave getGrave()
+    {
+        return grave;
+    }
+
+    public void setGrave(@Nullable Grave newGrave)
+    {
+        grave = newGrave;
+        setChanged();
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    // Whether this is the grave with that id (the Death Compass checks it's still there)
+    public boolean isGrave(UUID id)
+    {
+        return grave != null && grave.id().equals(id);
+    }
+
+    // Everything in the book, taken out (a stack at a time, as MowLib's StorageInteractions.extractStack gives it)
+    public List<ItemStack> takeEverything()
+    {
+        List<ItemStack> items = new ArrayList<>();
+        ItemStack stack;
+        while (!(stack = StorageInteractions.extractStack(getItems(), Integer.MAX_VALUE)).isEmpty()) items.add(stack);
+        setPage(0);
+        return items;
+    }
+
+    // Loaded on a client: listed for GraveBeams (MowLib's ClientLoadedBlockEntities ignores server block entities)
+    @Override
+    public void onLoad()
+    {
+        super.onLoad();
+        ClientLoadedBlockEntities.loaded(this);
+    }
+
+    @Override
+    public void onChunkUnloaded()
+    {
+        super.onChunkUnloaded();
+        ClientLoadedBlockEntities.unloaded(this);
+    }
+
+    @Override
+    public void setRemoved()
+    {
+        super.setRemoved();
+        ClientLoadedBlockEntities.unloaded(this);
+    }
+
     // ---- Removed by anything other than a pickup (explosion, /setblock...): drop the book with its contents ----
+    // A free grave drops only what it holds (it was never an item), and its Death Compass goes.
 
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state)
     {
-        if (pickedUp || !(level instanceof ServerLevel)) return;
+        if (pickedUp || !(level instanceof ServerLevel serverLevel)) return;
+        if (grave != null)
+        {
+            for (ItemStack stack : takeEverything()) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+            DeathBookHandler.graveGone(serverLevel, grave);
+            return;
+        }
         Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), toItem());
     }
 
@@ -230,6 +299,7 @@ public class BookBlockEntity extends CBSyncedBlockEntity implements ITintHolder,
         // OPTIONAL_CODEC: also saves "no filter" (an empty stack)
         output.store(TAG_FILTER, ItemStack.OPTIONAL_CODEC, filter);
         output.putInt(TAG_PRIORITY, priority);
+        if (grave != null) output.store(TAG_GRAVE, Grave.CODEC, grave);
     }
 
     @Override
@@ -240,6 +310,7 @@ public class BookBlockEntity extends CBSyncedBlockEntity implements ITintHolder,
         pages.load(input);
         filter = input.read(TAG_FILTER, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         priority = input.getIntOr(TAG_PRIORITY, 0);
+        grave = input.read(TAG_GRAVE, Grave.CODEC).orElse(null);
     }
 
     // ---- Syncing to clients: everything, so the renderer knows the open page and the colour ----

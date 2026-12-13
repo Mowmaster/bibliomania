@@ -26,22 +26,52 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import com.mowmaster.bibliomania.ServerConfig;
+import com.mowmaster.bibliomania.Blocks.Book.Grave;
+import com.mowmaster.bibliomania.Blocks.Book.GraveMarker;
+import com.mowmaster.bibliomania.Items.DeathCompassItem;
+import net.minecraft.core.GlobalPos;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
-// When a player dies carrying a death book, the book is placed where they died and everything they dropped goes into
-// it, along with their head (its lore is the death message). Whatever doesn't fit is dropped as normal.
+// When a player dies, a Book of Death is placed where they died and everything they dropped goes into it, along with
+// their head (its lore is the death message). Whatever doesn't fit is dropped as normal. Curios' slots are in the
+// drops too: Curios adds them to LivingDropsEvent at HIGHEST, before this runs.
+// - Free grave (ServerConfig [death_book] freeGrave, the default): always, with no book needed. The book remembers
+//   whose it is and where each item was (Grave), its owner sees a beam over it (ClientSide/GraveBeams), and gets a
+//   Death Compass when they respawn (PlayerAttachments.PENDING_GRAVE).
+// - Otherwise: only when the player carries a Book of Death, which is used.
 // @EventBusSubscriber registers every static @SubscribeEvent method here; NeoForge picks the game event bus because
-// LivingDropsEvent is a game event, not a mod lifecycle event.
+// these are game events, not mod lifecycle events.
 @EventBusSubscriber(modid = BibliomaniaReferences.MODID)
 public class DeathBookHandler
 {
     // How far up from where the player died to look for room for the book
     private static final int SEARCH_UP = 8;
+
+    // Where each dying player's items were, from LivingDeathEvent (before anything is dropped) to LivingDropsEvent
+    // (the same tick), by player UUID
+    private static final Map<UUID, List<Grave.Slotted>> LAYOUTS = new HashMap<>();
+
+    // LOWEST, so a death another mod cancels has been cancelled already (cancelled events don't reach this)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDeath(LivingDeathEvent event)
+    {
+        if (event.getEntity() instanceof ServerPlayer player && ServerConfig.deathFreeGrave())
+        {
+            LAYOUTS.put(player.getUUID(), Grave.layoutOf(player));
+        }
+    }
 
     // LOWEST so other mods (e.g. ones that keep certain items) have changed the drops first
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -50,9 +80,11 @@ public class DeathBookHandler
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ServerLevel level = (ServerLevel) player.level();
         Collection<ItemEntity> drops = event.getDrops();
+        List<Grave.Slotted> layout = LAYOUTS.remove(player.getUUID());
 
-        ItemEntity bookDrop = findDeathBook(drops);
-        if (bookDrop == null) return;
+        boolean free = ServerConfig.deathFreeGrave();
+        ItemEntity bookDrop = free ? null : findDeathBook(drops);
+        if (free ? drops.isEmpty() : bookDrop == null) return; // free: nothing dropped (keepInventory), no grave
 
         BlockPos pos = findSpot(level, player.blockPosition());
         if (pos == null) return; // nowhere to put it: everything drops as normal
@@ -65,8 +97,11 @@ public class DeathBookHandler
         if (!(level.getBlockEntity(pos) instanceof BookBlockEntity book)) return;
 
         // The book used is taken out of the drops (it's the block now)
-        bookDrop.getItem().shrink(1);
-        if (bookDrop.getItem().isEmpty()) drops.remove(bookDrop);
+        if (bookDrop != null)
+        {
+            bookDrop.getItem().shrink(1);
+            if (bookDrop.getItem().isEmpty()) drops.remove(bookDrop);
+        }
 
         CBBulkItemHandler items = book.getItems();
         // MowLib's StorageInteractions.insertStack: pages already holding the same item first, then empty ones
@@ -82,6 +117,37 @@ public class DeathBookHandler
             if (stack.isEmpty()) iterator.remove();
         }
         book.setPage(0);
+
+        if (free)
+        {
+            Grave grave = new Grave(player.getUUID(), UUID.randomUUID(), layout == null ? List.of() : layout);
+            book.setGrave(grave);
+            // Copied to the respawned player (copyOnDeath), who gets the compass in onRespawn
+            player.setData(PlayerAttachments.PENDING_GRAVE, Optional.of(new GraveMarker(GlobalPos.of(level.dimension(), pos), grave.id())));
+        }
+    }
+
+    // Back from death: the Death Compass for the grave placed when they died, if it's still there
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event)
+    {
+        if (event.isEndConquered() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        Optional<GraveMarker> pending = player.getData(PlayerAttachments.PENDING_GRAVE);
+        if (pending.isEmpty()) return;
+        player.setData(PlayerAttachments.PENDING_GRAVE, Optional.empty());
+        StorageInteractions.giveToPlayer(player, DeathCompassItem.create(pending.get()));
+    }
+
+    // A free grave was picked up or removed: its owner's Death Compass goes (if they're online; one in a chest, or of
+    // an offline player, goes the next time it's in an inventory near the grave: DeathCompassItem#inventoryTick), and
+    // a compass still waiting for the respawn isn't given
+    public static void graveGone(ServerLevel level, Grave grave)
+    {
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(grave.owner());
+        if (owner == null) return;
+        DeathCompassItem.removeFrom(owner, grave.id());
+        Optional<GraveMarker> pending = owner.getData(PlayerAttachments.PENDING_GRAVE);
+        if (pending.isPresent() && pending.get().id().equals(grave.id())) owner.setData(PlayerAttachments.PENDING_GRAVE, Optional.empty());
     }
 
     @Nullable

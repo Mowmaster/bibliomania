@@ -90,12 +90,8 @@ public class AtlasScreen extends Screen
     {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null || id == null) return opened;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
-        {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.getItem() instanceof AtlasItem && id.equals(stack.get(DataComponentRegistry.BOOK_ID.get()))) return stack;
-        }
-        return opened;
+        ItemStack carried = AtlasItem.find(player, id);
+        return carried.isEmpty() ? opened : carried;
     }
 
     // ---- The map's area and coordinates ----

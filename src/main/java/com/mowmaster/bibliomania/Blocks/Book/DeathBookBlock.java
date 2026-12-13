@@ -1,17 +1,22 @@
 package com.mowmaster.bibliomania.Blocks.Book;
 
-import com.mowmaster.mowlib.storage.StorageInteractions;
+import com.mowmaster.bibliomania.EventHandlers.DeathBookHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
-// The gravestone book. Carried in your inventory when you die, it's placed where you died holding everything you
-// dropped (see DeathBookHandler). Items can only be taken out, page by page, or all at once by picking it up:
-// that spills whatever is left and gives back the empty book, ready for next time.
+import java.util.List;
+
+// The gravestone book, placed where a player died holding everything they dropped (see DeathBookHandler): always,
+// as a free grave (ServerConfig [death_book] freeGrave, the default), or only when they carried one. Items can only be
+// taken out, page by page, or all at once by picking it up (see pickUp).
 public class DeathBookBlock extends BookBlock
 {
     // A full inventory plus armour, offhand and the player's head fits with room to spare
@@ -36,16 +41,27 @@ public class DeathBookBlock extends BookBlock
         return false;
     }
 
+    // Picked up (sneak + right-click with an empty hand, or MowLib's pick-up key):
+    // - a free grave (ServerConfig [death_book] freeGrave, see Grave): the book is gone, with a door-breaking crash;
+    //   its owner gets every item back in the slot it was in, anyone else sees it all spill out. The Death Compass goes.
+    // - a carried Book of Death: whatever is left spills out and the empty book comes back, ready for next time
     @Override
     public void pickUp(ServerLevel level, BlockPos pos, BlockState state, BookBlockEntity book, Player player)
     {
-        ItemStack stack;
-        // MowLib's StorageInteractions.extractStack: up to a stack at a time from the last page holding something
-        while (!(stack = StorageInteractions.extractStack(book.getItems(), Integer.MAX_VALUE)).isEmpty())
+        Grave grave = book.getGrave();
+        List<ItemStack> items = book.takeEverything();
+        if (grave == null)
         {
-            Containers.dropItemStack(level, pos.getX(), pos.getY() + 0.5, pos.getZ(), stack);
+            for (ItemStack stack : items) Containers.dropItemStack(level, pos.getX(), pos.getY() + 0.5, pos.getZ(), stack);
+            super.pickUp(level, pos, state, book, player);
+            return;
         }
-        book.setPage(0);
-        super.pickUp(level, pos, state, book, player);
+
+        book.markPickedUp();
+        level.removeBlock(pos, false);
+        if (player instanceof ServerPlayer owner && owner.getUUID().equals(grave.owner())) grave.restore(owner, items);
+        else for (ItemStack stack : items) Containers.dropItemStack(level, pos.getX(), pos.getY() + 0.5, pos.getZ(), stack);
+        level.playSound(null, pos, SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR, SoundSource.BLOCKS, 1f, 1f);
+        DeathBookHandler.graveGone(level, grave);
     }
 }

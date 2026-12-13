@@ -277,6 +277,23 @@ public final class ServerConfig
                     "underground most (each column is searched up to 32 blocks deep). Default 64.")
             .defineInRange("exploreRadius", 64, 8, 256);
 
+    private static final ModConfigSpec.BooleanValue ATLAS_FIRST_JOIN = BUILDER
+            .comment("Give every player an Atlas the first time they join the world. Default true.")
+            .define("giveOnFirstJoin", true);
+
+    // ---- [death_book] The Book of Death ----
+    static
+    {
+        BUILDER.pop().push("death_book");
+    }
+
+    private static final ModConfigSpec.BooleanValue DEATH_FREE_GRAVE = BUILDER
+            .comment("true: every player who dies gets a Book of Death placed where they died, holding all their items, with a",
+                    "beacon beam only they can see and a Death Compass pointing at it when they respawn. Picking it up puts",
+                    "everything back where it was (the compass goes with the book; nobody gets the book itself).",
+                    "false: only a player carrying a Book of Death gets one (that book is used), as before. Default true.")
+            .define("freeGrave", true);
+
     public static final ModConfigSpec SPEC = BUILDER.pop().build();
 
     // The values. Before a world is loaded (e.g. a tooltip on the main menu) a server config isn't loaded and
@@ -385,6 +402,8 @@ public final class ServerConfig
     }
 
     public static int atlasExploreRadius()      { return get(ATLAS_EXPLORE_RADIUS); }
+    public static boolean atlasOnFirstJoin()    { return get(ATLAS_FIRST_JOIN); }
+    public static boolean deathFreeGrave()      { return get(DEATH_FREE_GRAVE); }
     public static int libraryMaxMembers()       { return get(LIBRARY_MAX_MEMBERS); }
     public static int libraryLinkRange()        { return get(LIBRARY_LINK_RANGE); }
     public static CostMode libraryCostMode()    { return get(LIBRARY_COST_MODE); }

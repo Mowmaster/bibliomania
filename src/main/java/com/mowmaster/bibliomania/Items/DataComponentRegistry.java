@@ -1,6 +1,7 @@
 package com.mowmaster.bibliomania.Items;
 
 import com.mowmaster.bibliomania.Atlas.AtlasData;
+import com.mowmaster.bibliomania.Blocks.Book.GraveMarker;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.ItemStack;
 import java.util.UUID;
@@ -95,6 +96,10 @@ public class DataComponentRegistry
     public static final Supplier<DataComponentType<List<Integer>>> USES_LEFT = COMPONENTS.registerComponentType(
             "uses_left", builder -> builder.persistent(Codec.INT.listOf())
                     .networkSynchronized(ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list())));
+
+    // The free grave a Death Compass points at (GraveMarker: where it is and its id)
+    public static final Supplier<DataComponentType<GraveMarker>> GRAVE = COMPONENTS.registerComponentType(
+            "grave", builder -> builder.persistent(GraveMarker.CODEC).networkSynchronized(GraveMarker.STREAM_CODEC));
 
     public static void register(IEventBus eventBus)
     {

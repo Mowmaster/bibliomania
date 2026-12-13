@@ -235,9 +235,9 @@
   "guide.bibliomania.books.storage_book.6": "As an item it works like a bundle: click items onto it in your inventory, scroll over it to pick a page",
   "guide.bibliomania.books.storage_book.7": "Wool and leather covers take dyes, in a crafting grid or with MowLib's Color Palette",
   "guide.bibliomania.books.death_book.title": "Book of Death",
-  "guide.bibliomania.books.death_book.1": "Carry a Book of Death when you die: it places itself where you died, holding everything you dropped and your head",
+  "guide.bibliomania.books.death_book.1": "When you die, a Book of Death is placed where you died, holding everything you dropped (Curios slots too) and your head. A beam only you can see marks it, and you respawn with a Death Compass pointing at it",
   "guide.bibliomania.books.death_book.2": "Items only come out: left-click takes from the open page (sneak: a stack), the arrows turn the pages",
-  "guide.bibliomania.books.death_book.3": "Sneak + right-click with an empty hand: whatever is left spills out and you get the empty book back",
+  "guide.bibliomania.books.death_book.3": "Sneak + right-click with an empty hand: the book breaks apart and everything goes back to the slot it was in (the compass goes too). If the server turns the free grave off, you need to carry a Book of Death, and picking it up gives the empty book back",
   "guide.bibliomania.books.compacting_book.title": "Compacting Book",
   "guide.bibliomania.books.compacting_book.1": "A Compacting Book holds one family of items (nuggets, ingots, blocks) as one pool. Click any of them onto it",
   "guide.bibliomania.books.compacting_book.2": "Each tier is a page: scroll over it (or use the page keys) and take out nuggets, ingots or blocks, as many as the pool makes",
@@ -294,7 +294,7 @@
   "guide.bibliomania.books.villager_book.6": "In your inventory, scroll over it to pick a trade, then right-click it with an empty cursor to buy",
   "guide.bibliomania.books.villager_book.7": "On a Reading Lectern, the arrows drawn on the Ledger change its trade; sneak + the page keys do too",
   "guide.bibliomania.atlas.atlas.title": "Atlas",
-  "guide.bibliomania.atlas.atlas.1": "Carry an Atlas: a map of where you've been is drawn in the top right of the screen, filling in as you go",
+  "guide.bibliomania.atlas.atlas.1": "Carry an Atlas (or wear it in a Curios charm slot): a map of where you've been is drawn in the top right of the screen, filling in as you go. New players start with one",
   "guide.bibliomania.atlas.atlas.2": "Right-click at nothing: the full map opens. Drag to move, scroll to zoom, hover a marker for its place and name",
   "guide.bibliomania.atlas.atlas.3": "Sneak + right-click a block (or the activation key) marks it on the map; again takes it off",
   "guide.bibliomania.atlas.atlas.4": "Right-click a banner (a named one keeps its name) or a lodestone to mark it",
@@ -347,6 +347,8 @@
   "guide.bibliomania.library.tools.2": "The Priority Scroll: right-click a Bookcase, Chiseled Bookshelf or storage book to raise its priority, left-click to lower it",
   "guide.bibliomania.library.tools.3": "Sneak changes it by 10, and the page keys work too. The library fills higher priorities first",
   "guide.bibliomania.reading_glasses.title": "Reading Glasses",
-  "guide.bibliomania.reading_glasses.1": "Wear Reading Glasses (or any helmet with Reading Goggles) and look at a book: what it holds is shown on screen",
-  "guide.bibliomania.reading_glasses.2": "Bookcases, lecterns, the controller and other blocks show their own details; any other block or mob shows its name"
+  "guide.bibliomania.reading_glasses.1": "Wear Reading Glasses (in the helmet slot or a Curios head slot, or any helmet with Reading Goggles) and look at a book: what it holds is shown on screen",
+  "guide.bibliomania.reading_glasses.2": "Bookcases, lecterns, the controller and other blocks show their own details; any other block or mob shows its name",
+  "item.bibliomania.death_compass": "Death Compass",
+  "tooltip.bibliomania.death_compass": "Points to your Book of Death at %1$s, %2$s, %3$s (%4$s). Gone once the book is picked up"
 }

@@ -103,8 +103,8 @@ public final class AtlasHud
                 .withStyle(ChatFormatting.GRAY));
     }
 
-    // The Atlas the map shows: wearing Reading Goggles (the helmet enchantment, or the Reading Glasses), the first one
-    // anywhere in the inventory; otherwise only one in hand (main hand first). EMPTY: no map.
+    // The Atlas the map shows: wearing Reading Goggles (the helmet enchantment, or the Reading Glasses), the carried
+    // one (AtlasItem.carried); otherwise one in hand (main hand first), or one worn in a Curios charm slot. EMPTY: no map.
     public static ItemStack shown(LocalPlayer player)
     {
         if (ReadingSight.canRead(player)) return AtlasItem.carried(player);
@@ -113,7 +113,7 @@ public final class AtlasHud
             ItemStack held = player.getItemInHand(hand);
             if (held.getItem() instanceof AtlasItem) return held;
         }
-        return ItemStack.EMPTY;
+        return AtlasItem.worn(player);
     }
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker)

@@ -3,6 +3,7 @@ package com.mowmaster.bibliomania.Atlas;
 import net.minecraft.server.level.ServerPlayer;
 import com.mowmaster.mowlib.keys.IActivatable;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
+import com.mowmaster.bibliomania.Compat.ExtraSlots;
 import com.mowmaster.bibliomania.Items.DataComponentRegistry;
 import com.mowmaster.mowlib.paging.IPageable;
 import net.minecraft.ChatFormatting;
@@ -110,9 +111,12 @@ public class AtlasItem extends Item implements IPageable, IActivatable
         return true;
     }
 
-    // The first Atlas in a player's inventory (EMPTY if none): the one the map shows
+    // The Atlas the map shows (EMPTY if none): one worn in an extra slot (Curios' charm slot, see Compat/ExtraSlots)
+    // first, as the player picked it, else the first one in the inventory
     public static ItemStack carried(Player player)
     {
+        ItemStack worn = worn(player);
+        if (!worn.isEmpty()) return worn;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
         {
             ItemStack stack = player.getInventory().getItem(slot);
@@ -121,15 +125,35 @@ public class AtlasItem extends Item implements IPageable, IActivatable
         return ItemStack.EMPTY;
     }
 
-    // Whether the player carries the Atlas with this id
-    public static boolean carries(Player player, UUID id)
+    // An Atlas in an extra slot (Curios), or EMPTY
+    public static ItemStack worn(Player player)
+    {
+        for (ItemStack stack : ExtraSlots.stacks(player))
+        {
+            if (stack.getItem() instanceof AtlasItem) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    // The carried Atlas with this id (inventory or extra slots), or EMPTY
+    public static ItemStack find(Player player, UUID id)
     {
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
         {
             ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.getItem() instanceof AtlasItem && id.equals(stack.get(DataComponentRegistry.BOOK_ID.get()))) return true;
+            if (stack.getItem() instanceof AtlasItem && id.equals(stack.get(DataComponentRegistry.BOOK_ID.get()))) return stack;
         }
-        return false;
+        for (ItemStack stack : ExtraSlots.stacks(player))
+        {
+            if (stack.getItem() instanceof AtlasItem && id.equals(stack.get(DataComponentRegistry.BOOK_ID.get()))) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    // Whether the player carries the Atlas with this id
+    public static boolean carries(Player player, UUID id)
+    {
+        return !find(player, id).isEmpty();
     }
 
     // ---- The full map ----
