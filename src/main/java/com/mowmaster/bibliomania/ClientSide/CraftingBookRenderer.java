@@ -1,0 +1,145 @@
+package com.mowmaster.bibliomania.ClientSide;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlock;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlockEntity;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents;
+import com.mowmaster.mowlib.block.HorizontalFacing;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+// Draws a placed Crafting Book's grid: each slot's item lying flat in its cell on the left page (with its count, the
+// selected cell's item a little bigger), and what the grid makes on the right page. Places come from CraftingBookBlock
+// (the same boxes its clicks use), in the north-facing model's pixels, turned the way the blockstate turns the model.
+public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlockEntity, CraftingBookRenderer.State>
+{
+    private static final float PX = 1f / 16f;
+    private static final float CELL_ITEM = 2.2f;
+    private static final float SELECTED_ITEM = 2.6f;
+    private static final float RESULT_ITEM = 5.5f;
+    private static final float TEXT_HEIGHT = 1.2f;
+
+    private final ItemModelResolver itemModelResolver;
+
+    public CraftingBookRenderer(BlockEntityRendererProvider.Context context)
+    {
+        this.itemModelResolver = context.itemModelResolver();
+    }
+
+    @Override
+    public State createRenderState()
+    {
+        return new State();
+    }
+
+    @Override
+    public void extractRenderState(CraftingBookBlockEntity book, State state, float partialTick, Vec3 cameraPos,
+                                   ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay)
+    {
+        BlockEntityRenderer.super.extractRenderState(book, state, partialTick, cameraPos, crumblingOverlay);
+        state.turns = HorizontalFacing.quarterTurns(book.getBlockState().getValue(BookBlock.FACING));
+        state.top = CraftingBookBlock.PAGE_TOP[book.getBlockState().getValue(BookBlock.THICKNESS)];
+        CraftingContents contents = book.contents();
+        state.selected = contents.selected();
+        for (int slot = 0; slot < CraftingContents.SIZE; slot++)
+        {
+            state.counts[slot] = contents.amount(slot);
+            // FIXED: an item frame's flat look
+            itemModelResolver.updateForTopItem(state.items[slot], contents.one(slot), ItemDisplayContext.FIXED, book.getLevel(), null, slot);
+        }
+        ItemStack result = contents.resultStack();
+        state.resultCount = result.getCount();
+        state.craftable = contents.craftable();
+        itemModelResolver.updateForTopItem(state.result, result, ItemDisplayContext.FIXED, book.getLevel(), null, 20);
+    }
+
+    @Override
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera)
+    {
+        poseStack.pushPose();
+        // Into the north-facing model's frame: the blockstate's y rotation is clockwise seen from above (negative here)
+        poseStack.translate(0.5, 0, 0.5);
+        poseStack.rotate(Axis.YP.rotationDegrees(-90f * state.turns));
+        poseStack.translate(-0.5, 0, -0.5);
+        Font font = Minecraft.getInstance().font;
+        for (int slot = 0; slot < CraftingContents.SIZE; slot++)
+        {
+            if (state.items[slot].isEmpty()) continue;
+            float x = (CraftingBookBlock.CELL_X[slot % 3] + CraftingBookBlock.CELL_X[slot % 3 + 1]) / 2;
+            float z = (CraftingBookBlock.CELL_Z[slot / 3] + CraftingBookBlock.CELL_Z[slot / 3 + 1]) / 2;
+            float size = slot == state.selected ? SELECTED_ITEM : CELL_ITEM;
+            item(poseStack, collector, state.items[slot], x, z, size, state.top + 0.2f, state.lightCoords);
+            if (state.counts[slot] > 1) text(poseStack, collector, font, Integer.toString(state.counts[slot]), x + 1.25f, z + 1.5f, state.top + 0.4f, state.lightCoords);
+        }
+        if (!state.result.isEmpty())
+        {
+            float x = (float) (CraftingBookBlock.OUTPUT_BOX.minX() + CraftingBookBlock.OUTPUT_BOX.maxX()) / 2;
+            float z = (float) (CraftingBookBlock.OUTPUT_BOX.minZ() + CraftingBookBlock.OUTPUT_BOX.maxZ()) / 2;
+            item(poseStack, collector, state.result, x, z, RESULT_ITEM, state.top + 0.2f, state.lightCoords);
+            if (state.resultCount > 1) text(poseStack, collector, font, Integer.toString(state.resultCount), x + 2.75f, z + 2.75f, state.top + 0.4f, state.lightCoords);
+            // How many times it can be made, under the result
+            text(poseStack, collector, font, "x" + state.craftable, x + 2.75f, z + 4.5f, state.top + 0.4f, state.lightCoords);
+        }
+        poseStack.popPose();
+    }
+
+    // One item lying on the page, centred at (x, z) in pixels, its top away from the reader (as RequestorRenderer).
+    // y: height in pixels
+    private static void item(PoseStack poseStack, SubmitNodeCollector collector, ItemStackRenderState item, float x, float z, float size, float y, int light)
+    {
+        poseStack.pushPose();
+        poseStack.translate(x * PX, y * PX, z * PX);
+        poseStack.rotate(Axis.XP.rotationDegrees(90));
+        poseStack.rotate(Axis.ZP.rotationDegrees(180));
+        poseStack.scale(size * PX, size * PX, 0.05f * PX * 16);
+        item.submit(poseStack, collector, light, OverlayTexture.NO_OVERLAY, 0);
+        poseStack.popPose();
+    }
+
+    // Text lying face up on the page, its bottom right corner at (x, z) in pixels
+    private static void text(PoseStack poseStack, SubmitNodeCollector collector, Font font, String string, float x, float z, float y, int light)
+    {
+        FormattedCharSequence text = Component.literal(string).getVisualOrderText();
+        float scale = TEXT_HEIGHT * PX / font.lineHeight;
+        poseStack.pushPose();
+        poseStack.translate(x * PX, y * PX, z * PX);
+        poseStack.rotate(Axis.XP.rotationDegrees(-90));
+        poseStack.scale(scale, -scale, scale);
+        collector.submitText(poseStack, -font.width(text), -font.lineHeight, text, false, Font.DisplayMode.POLYGON_OFFSET,
+                light, 0xFF000000, 0, 0);
+        poseStack.popPose();
+    }
+
+    public static class State extends BlockEntityRenderState
+    {
+        int turns;
+        float top;
+        int selected;
+        int resultCount;
+        int craftable;
+        final int[] counts = new int[CraftingContents.SIZE];
+        final ItemStackRenderState[] items = new ItemStackRenderState[CraftingContents.SIZE];
+        final ItemStackRenderState result = new ItemStackRenderState();
+
+        {
+            for (int slot = 0; slot < CraftingContents.SIZE; slot++) items[slot] = new ItemStackRenderState();
+        }
+    }
+}

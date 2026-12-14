@@ -109,6 +109,101 @@ public final class LibraryDeposit
         return items == null ? -1 : emptyInto(library, TransportTypes.ITEMS.get(), items, at);
     }
 
+    // ---- The Player Storage Interface's own clicks ----
+
+    // Right-click with an empty hand: one stack from the player's main inventory (never the hotbar, armour, offhand
+    // or Curios slots) whose item the library already has (at any damage: matches), the first that goes in (stacks
+    // that don't fit are skipped). Returns whether one did.
+    public static boolean depositOneStack(LibraryControllerBlockEntity library, Player player, BlockPos at)
+    {
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        // Inventory slots 9-35 are the main inventory (0-8 the hotbar; armour and offhand come after 35)
+        for (int slot = 9; slot < 36; slot++)
+        {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || library.countMatching(stack, false) <= 0) continue;
+            int inserted;
+            try (Transaction transaction = Transaction.openRoot())
+            {
+                inserted = insertItems(library, stack, at, transaction);
+                transaction.commit();
+            }
+            if (inserted <= 0) continue;
+            stack.shrink(inserted);
+            inventory.setChanged();
+            return true;
+        }
+        return false;
+    }
+
+    // The item handler of what the player holds, if it's a container: Bibliomania's item books (BookItem, Mass Books:
+    // ShelvedBook#shelfHandler) or anything with an item capability (bundles, shulker boxes...). null otherwise.
+    public static @Nullable ResourceHandler<ItemResource> heldContainer(Player player, InteractionHand hand)
+    {
+        ItemStack held = player.getItemInHand(hand);
+        if (held.isEmpty() || held.getCount() != 1) return null;
+        ItemAccess access = ItemAccess.forPlayerInteraction(player, hand);
+        ResourceHandler<ItemResource> items = null;
+        if (held.getItem() instanceof ShelvedBook shelved) items = shelved.shelfHandler(TransportTypes.ITEMS.get(), access);
+        if (items == null) items = access.getCapability(Capabilities.Item.ITEM);
+        return items;
+    }
+
+    // Left-click with a container: fills it from the library (the container's own rules and filter decide what it
+    // takes). First it tops up what it already holds; then, if it has a MowLib filter, every item the filter lets in,
+    // the library's most plentiful first; without one, just the library's most plentiful item (a Compacting Book only
+    // counts with its most compacted tier). Returns how many items moved, or -1 if the hand holds no container.
+    public static int fillHeld(LibraryControllerBlockEntity library, Player player, InteractionHand hand, BlockPos at)
+    {
+        ResourceHandler<ItemResource> into = heldContainer(player, hand);
+        if (into == null) return -1;
+        ResourceHandler<ItemResource> from = library.typeHandler(TransportTypes.ITEMS.get());
+        if (from == null) return 0;
+        int moved = 0;
+        java.util.Set<ItemResource> already = new java.util.LinkedHashSet<>();
+        for (int index = 0; index < into.size(); index++)
+        {
+            ItemResource resource = into.getResource(index);
+            if (!resource.isEmpty()) already.add(resource);
+        }
+        for (ItemResource resource : already) moved += moveInto(library, from, into, resource, at);
+
+        boolean filtered = !com.mowmaster.mowlib.filter.HeldFilters.get(player.getItemInHand(hand)).isEmpty();
+        for (ResourceStack<ItemResource> total : library.itemTotalsForFilling())
+        {
+            int each = moveInto(library, from, into, total.resource(), at);
+            moved += each;
+            // No filter: only the most plentiful item that fits
+            if (!filtered && each > 0) break;
+        }
+        return moved;
+    }
+
+    // As much of `resource` as `into` takes and the library has (paid for). The container is filled first inside the
+    // transaction, then the same amount taken from the library; if the library had less, it's tried once more with that.
+    private static int moveInto(LibraryControllerBlockEntity library, ResourceHandler<ItemResource> from, ResourceHandler<ItemResource> into,
+                                ItemResource resource, BlockPos at)
+    {
+        int want = Integer.MAX_VALUE;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            try (Transaction transaction = Transaction.openRoot())
+            {
+                int inserted = into.insert(resource, want, transaction);
+                if (inserted <= 0) return 0;
+                int taken = paidExtract(library, TransportTypes.ITEMS.get(), from, -1, resource, inserted, at, transaction);
+                if (taken == inserted)
+                {
+                    transaction.commit();
+                    return taken;
+                }
+                if (taken <= 0) return 0;
+                want = taken;
+            }
+        }
+        return 0;
+    }
+
     // One type of a book's contents (-1: the book holds nothing of that type). A generic method so the type and the
     // book's handler agree on R (a TransportType<?> from the registry can't be used for that directly).
     private static <R extends Resource> int emptyBook(LibraryControllerBlockEntity library, ShelvedBook book, TransportType<R> type, ItemAccess access, BlockPos at)

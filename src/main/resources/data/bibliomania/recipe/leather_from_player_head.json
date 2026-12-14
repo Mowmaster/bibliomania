@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:player_head",
+    "#bibliomania:knives"
+  ],
+  "result": {
+    "id": "minecraft:leather"
+  }
+}

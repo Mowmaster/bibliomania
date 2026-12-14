@@ -46,6 +46,8 @@ public final class LibraryPriority
     {
         if (blockEntity instanceof Holder holder) return holder.getPriority();
         if (blockEntity instanceof ChiseledBookShelfBlockEntity shelf) return shelf.getPersistentData().getIntOr(CHISELED_KEY, CHISELED_DEFAULT);
+        // A storage container in a library (LibraryContainers): kept the same way, default 0
+        if (isContainer(blockEntity)) return blockEntity.getPersistentData().getIntOr(CHISELED_KEY, 0);
         return 0;
     }
 
@@ -60,7 +62,14 @@ public final class LibraryPriority
     public static boolean hasPriority(Level level, BlockPos pos)
     {
         BlockEntity blockEntity = level.getBlockEntity(pos);
-        return blockEntity instanceof Holder || blockEntity instanceof ChiseledBookShelfBlockEntity;
+        return blockEntity instanceof Holder || blockEntity instanceof ChiseledBookShelfBlockEntity || isContainer(blockEntity);
+    }
+
+    // A block in #bibliomania:library_containers (not one of ours)
+    private static boolean isContainer(@Nullable BlockEntity blockEntity)
+    {
+        return blockEntity != null && !(blockEntity instanceof Holder) && !(blockEntity instanceof LibraryMember)
+                && blockEntity.getBlockState().is(com.mowmaster.bibliomania.BibliomaniaTags.LIBRARY_CONTAINERS);
     }
 
     // Raises (or with a negative delta lowers) the priority of the block at pos, within its range, and tells the
@@ -84,11 +93,11 @@ public final class LibraryPriority
         }
         else
         {
-            ChiseledBookShelfBlockEntity shelf = (ChiseledBookShelfBlockEntity) blockEntity;
+            // A Chiseled Bookshelf or a storage container: in its persistent data
             max = MAX_CASE;
-            changed = Mth.clamp(of(shelf) + delta, 0, max);
-            shelf.getPersistentData().putInt(CHISELED_KEY, changed);
-            shelf.setChanged();
+            changed = Mth.clamp(of(blockEntity) + delta, 0, max);
+            blockEntity.getPersistentData().putInt(CHISELED_KEY, changed);
+            blockEntity.setChanged();
         }
         player.sendOverlayMessage(Component.translatable("message." + BibliomaniaReferences.MODID + ".priority", changed, max));
         level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.8f, delta > 0 ? 1.4f : 0.8f);

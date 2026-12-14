@@ -339,5 +339,7 @@ public class BookBlock extends Block implements EntityBlock, SimpleWaterloggedBl
         // Into the inventory, or dropped at the player's feet if it's full (MowLib's shared helper)
         StorageInteractions.giveToPlayer(player, taken);
         level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.3f, 1f);
+        // A free grave emptied by hand breaks apart, as if picked up (DeathBookBlock#pickUp: beam and compass go too)
+        if (book.getGrave() != null && book.getItems().isEmptyStorage()) pickUp(level, pos, level.getBlockState(pos), book, player);
     }
 }

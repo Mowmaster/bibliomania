@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import com.mowmaster.mowlib.storage.StorageInteractions;
@@ -168,6 +169,17 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
     {
         if (level.isClientSide() || type != libBlockEntityRegistry.READING_LECTERN.get()) return null;
         return (tickLevel, pos, tickState, blockEntity) -> ((ReadingLecternBlockEntity) blockEntity).serverTick((ServerLevel) tickLevel);
+    }
+
+    // ---- Redstone: a pulse crafts once with a Crafting Book open (into the library) ----
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, @Nullable Orientation orientation, boolean movedByPiston)
+    {
+        super.neighborChanged(state, level, pos, neighborBlock, orientation, movedByPiston);
+        if (!(level instanceof ServerLevel serverLevel) || !(level.getBlockEntity(pos) instanceof ReadingLecternBlockEntity lectern)) return;
+        // hasNeighborSignal: any redstone power reaching the block from any side
+        if (lectern.signalRose(level.hasNeighborSignal(pos))) LecternActions.redstoneCraft(serverLevel, lectern);
     }
 
     // ---- Right-click ----

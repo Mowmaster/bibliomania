@@ -257,6 +257,11 @@ public final class ServerConfig
             .comment("Extra cost, in % of the transfer's cost, for every block beyond distanceFree. Default 0 (none).")
             .defineInRange("distancePercentPerBlock", 0, 0, 100000);
 
+    private static final ModConfigSpec.IntValue LIBRARY_CONTAINER_COST_MULTIPLIER = BUILDER
+            .comment("Insert and extract costs are this many times higher for what goes into or comes out of a storage container",
+                    "joined to a library (a chest, barrel... in #bibliomania:library_containers) rather than its books. Default 4.")
+            .defineInRange("containerCostMultiplier", 4, 1, 1000);
+
     // defineListAllowEmpty: a list setting that may be left empty; the last argument checks each entry
     private static final ModConfigSpec.ConfigValue<List<? extends String>> LIBRARY_FUEL = BUILDER
             .comment("What a library turns into Knowledge Points when it needs them, taken from its own storage (first entry first).",
@@ -412,6 +417,7 @@ public final class ServerConfig
     public static int libraryDistanceFree()     { return get(LIBRARY_DISTANCE_FREE); }
     public static int libraryDistancePercent()  { return get(LIBRARY_DISTANCE_PERCENT); }
     public static List<? extends String> libraryFuel() { return get(LIBRARY_FUEL); }
+    public static int libraryContainerCostMultiplier() { return get(LIBRARY_CONTAINER_COST_MULTIPLIER); }
 
     // ConfigValue<T> is the common type of every config value: one generic method reads them all
     private static <T> T get(ModConfigSpec.ConfigValue<T> value)

@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
 import com.mowmaster.mowlib.blockentity.CBSyncedBlockEntity;
 import com.mowmaster.bibliomania.Atlas.AtlasItem;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryCosts;
@@ -234,6 +235,20 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
     // How a drawer's item is matched: fuzzy (false, the default: at any damage) or exact. MowLib's Filter Tool
     // switches it (ReadingLecternBlock).
     private boolean exact;
+    // Whether it had a redstone signal last time a neighbour changed (a pulse crafts once with a Crafting Book open)
+    private boolean powered;
+
+    // Records the signal; true when it has just come on
+    public boolean signalRose(boolean now)
+    {
+        boolean rose = now && !powered;
+        if (now != powered)
+        {
+            powered = now;
+            setChanged();
+        }
+        return rose;
+    }
 
     public boolean isExact()
     {
@@ -532,6 +547,13 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
             {
                 newShown = newBook.copyWithCount(1);
                 newAmount = 1;
+                // A Crafting Book shows what it makes (spinning above, as the open page's item)
+                ItemStack makes = CraftingBookItem.contents(newBook).resultStack();
+                if (newBook.getItem() instanceof CraftingBookItem && !makes.isEmpty())
+                {
+                    newShown = makes.copyWithCount(1);
+                    newAmount = makes.getCount();
+                }
             }
             else if (newBook.getItem() instanceof IPagedStorageItem paged)
             {
@@ -686,6 +708,7 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
         output.putInt(TAG_BOOK_PAGE, shownBookPage);
         output.putLong("capacity", shownCapacity);
         output.putBoolean("exact", exact);
+        output.putBoolean("powered", powered);
         // The open drawer's selection (so a sealed lectern keeps it): only saved when there is one
         if (selectedItem != null) output.store(TAG_SELECTED_ITEM, ItemStack.CODEC, selectedItem);
         if (selectedType != null) output.store(TAG_SELECTED_TYPE, DrawerEntry.CODEC, selectedType);
@@ -706,6 +729,7 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
         shownBookPage = input.getIntOr(TAG_BOOK_PAGE, -1);
         shownCapacity = input.getLongOr("capacity", -1L);
         exact = input.getBooleanOr("exact", false);
+        powered = input.getBooleanOr("powered", false);
         // read gives an Optional: orElse(null) when it wasn't saved
         selectedItem = input.read(TAG_SELECTED_ITEM, ItemStack.CODEC).orElse(null);
         selectedType = input.read(TAG_SELECTED_TYPE, DrawerEntry.CODEC).orElse(null);

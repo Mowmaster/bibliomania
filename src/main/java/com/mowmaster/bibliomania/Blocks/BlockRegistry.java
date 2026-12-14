@@ -1,7 +1,11 @@
 package com.mowmaster.bibliomania.Blocks;
 
 import com.mowmaster.bibliomania.Blocks.Deposit.StorageAccessPointBlock;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlock;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
 import com.mowmaster.bibliomania.Blocks.CompactingBook.CompactingBookItem;
+import com.mowmaster.bibliomania.Blocks.MassBook.MassBookBlock;
+import com.mowmaster.bibliomania.Blocks.MassBook.MassBookItem;
 import com.mowmaster.bibliomania.Blocks.CompactingBook.CompactingBookBlock;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageDispenserBlock;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageRequestorBlock;
@@ -89,6 +93,10 @@ public class BlockRegistry
     public static final DeferredBlock<CompactingBookBlock> COMPACTING_BOOK = registerCompactingBook("compacting_book",
             properties -> new CompactingBookBlock(bookProperties(properties, SoundType.WOOD)));
 
+    // The Crafting Book: a 3x3 crafting grid of stacks that crafts when placed or on a Reading Lectern (CraftingBookBlock)
+    public static final DeferredBlock<CraftingBookBlock> CRAFTING_BOOK = registerCraftingBook("crafting_book",
+            properties -> new CraftingBookBlock(bookProperties(properties, SoundType.WOOD)));
+
     // The Farmer's Almanac: grows a crop on a soil (see CropBookBlock)
     public static final DeferredBlock<CropBookBlock> CROP_BOOK = registerCropBook("crop_book",
             properties -> new CropBookBlock(bookProperties(properties, SoundType.GRASS)));
@@ -112,6 +120,30 @@ public class BlockRegistry
     // The Builder's Book: blocks only, and places them from the hand (BuilderBookItem)
     public static final DeferredBlock<BuilderBookBlock> BUILDER_BOOK = registerBuilderBook("builder_book",
             properties -> new BuilderBookBlock(bookProperties(properties, SoundType.WOOD)));
+
+    // ---- Mass Books: one kind of item, lots of it (see MassBookBlock). A storage book + a barrel (MassBookRecipe);
+    // the base amount below, times the storage book's metal tier (x1 none, x1.5 copper ... x4 nether star) ----
+    public static final DeferredBlock<MassBookBlock> GRASS_MASS_BOOK = registerMassBook("grass_mass_book", SoundType.GRASS, 1728);
+    public static final DeferredBlock<MassBookBlock> WOOL_MASS_BOOK = registerMassBook("wool_mass_book", SoundType.WOOL, 3456);
+    public static final DeferredBlock<MassBookBlock> LEATHER_MASS_BOOK = registerMassBook("leather_mass_book", SoundType.WOOD, 6912);
+    public static final DeferredBlock<MassBookBlock> PHANTOM_MASS_BOOK = registerMassBook("phantom_mass_book", SoundType.WOOL, 13824);
+    public static final DeferredBlock<MassBookBlock> SHULKER_MASS_BOOK = registerMassBook("shulker_mass_book", SoundType.BONE_BLOCK, 27648);
+    public static final DeferredBlock<MassBookBlock> BOSS_MASS_BOOK = registerMassBook("boss_mass_book", SoundType.SCULK, 55296);
+
+    public static final List<DeferredBlock<MassBookBlock>> MASS_BOOKS = List.of(GRASS_MASS_BOOK, WOOL_MASS_BOOK, LEATHER_MASS_BOOK,
+            PHANTOM_MASS_BOOK, SHULKER_MASS_BOOK, BOSS_MASS_BOOK);
+
+    // The Mass Book a storage book becomes with a barrel (MassBookRecipe), or null for books without one
+    public static @org.jetbrains.annotations.Nullable net.minecraft.world.item.Item massBookFor(Block storageBook)
+    {
+        if (storageBook == GRASS_BOOK.get()) return GRASS_MASS_BOOK.get().asItem();
+        if (storageBook == WOOL_BOOK.get()) return WOOL_MASS_BOOK.get().asItem();
+        if (storageBook == LEATHER_BOOK.get()) return LEATHER_MASS_BOOK.get().asItem();
+        if (storageBook == PHANTOM_BOOK.get()) return PHANTOM_MASS_BOOK.get().asItem();
+        if (storageBook == SHULKER_BOOK.get()) return SHULKER_MASS_BOOK.get().asItem();
+        if (storageBook == BOSS_BOOK.get()) return BOSS_MASS_BOOK.get().asItem();
+        return null;
+    }
 
     // ---- Bookcases: six books each, working on the shelf and reachable by hoppers (see BookcaseBlock) ----
     public static final DeferredBlock<BookcaseBlock> BOOKCASE = registerBlock("bookcase",
@@ -193,11 +225,27 @@ public class BlockRegistry
         ItemRegistry.CBITEMS.registerItem(name, properties -> new BlockItem(block.get(), properties.useBlockDescriptionPrefix()));
     }
 
+    // A Mass Book and its MassBookItem (one per stack)
+    private static DeferredBlock<MassBookBlock> registerMassBook(String name, SoundType sound, int baseCapacity)
+    {
+        DeferredBlock<MassBookBlock> toReturn = BCBLOCKS.registerBlock(name,
+                properties -> new MassBookBlock(bookProperties(properties, sound), baseCapacity));
+        ItemRegistry.CBITEMS.registerItem(name, properties -> new MassBookItem(toReturn.get(), properties.useBlockDescriptionPrefix().stacksTo(1)));
+        return toReturn;
+    }
+
     // The Compacting Book's item (CompactingBookItem): doesn't stack, holds its chain and pool
     private static <T extends Block> DeferredBlock<T> registerCompactingBook(String name, Function<BlockBehaviour.Properties, T> function)
     {
         DeferredBlock<T> toReturn = BCBLOCKS.registerBlock(name, function);
         ItemRegistry.CBITEMS.registerItem(name, properties -> new CompactingBookItem(toReturn.get(), properties.useBlockDescriptionPrefix().stacksTo(1)));
+        return toReturn;
+    }
+
+    private static <T extends Block> DeferredBlock<T> registerCraftingBook(String name, Function<BlockBehaviour.Properties, T> function)
+    {
+        DeferredBlock<T> toReturn = BCBLOCKS.registerBlock(name, function);
+        ItemRegistry.CBITEMS.registerItem(name, properties -> new CraftingBookItem(toReturn.get(), properties.useBlockDescriptionPrefix().stacksTo(1)));
         return toReturn;
     }
 

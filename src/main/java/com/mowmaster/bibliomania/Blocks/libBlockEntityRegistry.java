@@ -56,6 +56,15 @@ public class libBlockEntityRegistry
     public static final Supplier<BlockEntityType<CompactingBookBlockEntity>> COMPACTING_BOOK = CBBLOCKENTITIES.register("compacting_book",
             () -> new BlockEntityType<>(CompactingBookBlockEntity::new, BlockRegistry.COMPACTING_BOOK.get()));
 
+    // The Crafting Book
+    public static final Supplier<BlockEntityType<com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlockEntity>> CRAFTING_BOOK = CBBLOCKENTITIES.register("crafting_book",
+            () -> new BlockEntityType<>(com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlockEntity::new, BlockRegistry.CRAFTING_BOOK.get()));
+
+    // Every Mass Book
+    public static final Supplier<BlockEntityType<com.mowmaster.bibliomania.Blocks.MassBook.MassBookBlockEntity>> MASS_BOOK = CBBLOCKENTITIES.register("mass_book",
+            () -> new BlockEntityType<>(com.mowmaster.bibliomania.Blocks.MassBook.MassBookBlockEntity::new,
+                    BlockRegistry.MASS_BOOKS.stream().map(book -> (Block) book.get()).collect(Collectors.toSet())));
+
     // The Farmer's Almanac
     public static final Supplier<BlockEntityType<CropBookBlockEntity>> CROP_BOOK = CBBLOCKENTITIES.register("crop_book",
             () -> new BlockEntityType<>(CropBookBlockEntity::new, BlockRegistry.CROP_BOOK.get()));

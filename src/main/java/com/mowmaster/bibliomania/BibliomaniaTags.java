@@ -28,6 +28,10 @@ public class BibliomaniaTags
     // Plants that sometimes drop grass fibers when cut with a knife
     public static final TagKey<Block> GRASS_FIBER_PLANTS = block("grass_fiber_plants");
 
+    // Storage containers a library takes in like a Chiseled Bookshelf (chests, barrels, shulker boxes; add any mod's
+    // storage block): their slots become library storage (LibraryContainers). Only blocks with an item handler join.
+    public static final TagKey<Block> LIBRARY_CONTAINERS = block("library_containers");
+
     // Mobs a Bestiary won't shear (data/bibliomania/tags/entity_type/mob_book_no_shear.json)
     public static final TagKey<EntityType<?>> MOB_BOOK_NO_SHEAR =
             TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "mob_book_no_shear"));

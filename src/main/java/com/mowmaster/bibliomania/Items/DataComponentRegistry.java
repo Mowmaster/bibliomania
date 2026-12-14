@@ -101,6 +101,16 @@ public class DataComponentRegistry
     public static final Supplier<DataComponentType<GraveMarker>> GRAVE = COMPONENTS.registerComponentType(
             "grave", builder -> builder.persistent(GraveMarker.CODEC).networkSynchronized(GraveMarker.STREAM_CODEC));
 
+    // What a Mass Book holds (MassContents: tier, selected variant, variants)
+    public static final Supplier<DataComponentType<com.mowmaster.bibliomania.Blocks.MassBook.MassContents>> MASS_CONTENTS = COMPONENTS.registerComponentType(
+            "mass_contents", builder -> builder.persistent(com.mowmaster.bibliomania.Blocks.MassBook.MassContents.CODEC)
+                    .networkSynchronized(com.mowmaster.bibliomania.Blocks.MassBook.MassContents.STREAM_CODEC));
+
+    // A Crafting Book's grid, selected slot and result (CraftingContents)
+    public static final Supplier<DataComponentType<com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents>> CRAFTING_CONTENTS = COMPONENTS.registerComponentType(
+            "crafting_contents", builder -> builder.persistent(com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents.CODEC)
+                    .networkSynchronized(com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents.STREAM_CODEC));
+
     public static void register(IEventBus eventBus)
     {
         COMPONENTS.register(eventBus);

@@ -5,9 +5,6 @@ import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlock;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Bookcase.ShelvedBook;
 import com.mowmaster.bibliomania.Blocks.Book.PickupableBook;
-import com.mowmaster.bibliomania.Blocks.CardCatalog.CardCatalogBlock;
-import com.mowmaster.bibliomania.Blocks.CardCatalog.CardCatalogBlockEntity;
-import com.mowmaster.bibliomania.Blocks.CardCatalog.DrawerEntry;
 import com.mowmaster.bibliomania.Blocks.Deposit.StorageAccessPointBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Deposit.StorageDepositBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Lectern.ReadingLecternBlockEntity;
@@ -47,7 +44,7 @@ import java.util.Map;
 // on the client once a tick for the looked-at block:
 // - a placed book: the book as its item (ReadingPapers.item: its tooltip; storage books their page and page grid)
 // - a Bookcase: the book in the space looked at, or else the list of its books
-// - a Card Catalog drawer, a Patterned Storage Requestor or Storage Dispenser, a Storage Deposit, a Reading Lectern
+// - a Patterned Storage Requestor or Storage Dispenser, a Storage Deposit, a Reading Lectern
 // - a Storage Access Point or Library Controller: its name, then the server's lines (their block entities are MowLib
 //   IServerReadable: libraryTotals / libraryMembers below, run on the server)
 // Moved here from the old ClientSide/ReadingHud and Network/BlockInfoPayloads; only common classes, so it loads on
@@ -63,6 +60,8 @@ public final class BibliomaniaReadings
     public static void register()
     {
         ReadingRegistry.addBlockReader(BibliomaniaReadings::read);
+        // The small label: Card Catalogs always, everything in compact mode (CompactReadings)
+        CompactReadings.register();
     }
 
     private static @Nullable ReadingPaper read(ReadingContext context)
@@ -71,11 +70,7 @@ public final class BibliomaniaReadings
         Player player = context.player();
         BlockState state = context.state();
         BlockEntity blockEntity = context.blockEntity();
-        if (blockEntity instanceof CardCatalogBlockEntity catalog && state.getBlock() instanceof CardCatalogBlock catalogBlock)
-        {
-            DrawerEntry entry = catalog.drawer(catalogBlock.drawerAt(state, context.hit()));
-            return entry == null ? null : ReadingPaper.of(readDrawer(entry, level, player));
-        }
+        // (Card Catalogs go on the small label instead: CompactReadings)
         if (blockEntity instanceof PickupableBook placed) return ReadingPapers.item(placed.toItem(), level, player);
         if (blockEntity instanceof PatternHolder holder && state.getBlock() instanceof PatternDispenserBlock)
         {
@@ -118,43 +113,6 @@ public final class BibliomaniaReadings
                     : hud("shelf_book", slot + 1, shelved.getHoverName()));
         }
         if (!any) lines.add(hud("shelf_empty"));
-        return lines;
-    }
-
-    // ---- Card Catalogs ----
-
-    // The drawer's item (name, enchantments, potion effects...), and for a trade drawer what it's for
-    // - an item: its tooltip (enchantments, potion effects...)
-    // - a book: "Grandad's Almanac (Farmer's Almanac)", what it holds ("Wheat Seeds", "Cow"), and what opening does
-    // - a trade: the Ledger's name, "2 Emerald -> 1 Enchanted Book", and what opening does
-    // - a type: "Water" / "Experience" / "Energy", and that it's every such book in the library
-    // (Only what the drawer itself knows: the books' own tooltips, "Activated" and the like, are left out)
-    private static List<Component> readDrawer(DrawerEntry entry, Level level, Player player)
-    {
-        List<Component> lines = new ArrayList<>();
-        switch (entry.kind())
-        {
-            case ITEM -> lines.addAll(tooltip(entry.icon(), level, player));
-            case BOOK ->
-            {
-                entry.title().ifPresent(lines::add);
-                entry.subject().ifPresent(lines::add);
-                lines.add(hud("drawer_book"));
-            }
-            case TRADE ->
-            {
-                entry.title().ifPresent(lines::add);
-                lines.add(hud("drawer_trade_line", entry.badge().getCount(), entry.badge().getHoverName(),
-                        entry.icon().getCount(), entry.icon().getHoverName()));
-                lines.add(hud("drawer_trade"));
-            }
-            case TYPE ->
-            {
-                entry.title().ifPresent(lines::add);
-                Component typeName = entry.subject().orElse(entry.title().orElse(Component.empty()));
-                lines.add(hud("drawer_type", typeName));
-            }
-        }
         return lines;
     }
 

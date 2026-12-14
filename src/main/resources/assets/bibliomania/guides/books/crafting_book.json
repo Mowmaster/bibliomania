@@ -1,0 +1,96 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.crafting_book.title"
+  },
+  "items": [
+    "bibliomania:crafting_book"
+  ],
+  "plate": {
+    "width": 0
+  },
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.1"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "minecraft:leather",
+        "minecraft:leather",
+        "bibliomania:thread_twisted_wool",
+        "bibliomania:bookblock_starter",
+        "minecraft:crafting_table"
+      ],
+      "result": "bibliomania:crafting_book",
+      "shapeless": true,
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.2"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:crafting_book",
+        [],
+        {
+          "id": "minecraft:oak_planks",
+          "count": 64
+        }
+      ],
+      "ticks": 90,
+      "cursor": {
+        "id": "minecraft:oak_planks",
+        "count": 64
+      },
+      "from": 2,
+      "to": 0,
+      "button": "right"
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.3"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.4"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.5"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    }
+  ]
+}

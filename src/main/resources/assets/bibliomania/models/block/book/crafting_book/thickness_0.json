@@ -1,0 +1,9 @@
+{
+  "parent": "bibliomania:block/book/compacting_book/thickness_0",
+  "textures": {
+    "texture_one": "bibliomania:block/book/cover_crafting",
+    "texture_two": "bibliomania:block/book/pages",
+    "texture_three": "bibliomania:block/book/arrows",
+    "particle": "bibliomania:block/book/cover_crafting"
+  }
+}

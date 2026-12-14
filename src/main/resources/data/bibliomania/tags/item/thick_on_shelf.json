@@ -8,6 +8,13 @@
     "bibliomania:mob_book",
     "bibliomania:death_book",
     "bibliomania:atlas",
-    "bibliomania:compacting_book"
+    "bibliomania:compacting_book",
+    "bibliomania:crafting_book",
+    "bibliomania:grass_mass_book",
+    "bibliomania:wool_mass_book",
+    "bibliomania:leather_mass_book",
+    "bibliomania:phantom_mass_book",
+    "bibliomania:shulker_mass_book",
+    "bibliomania:boss_mass_book"
   ]
 }

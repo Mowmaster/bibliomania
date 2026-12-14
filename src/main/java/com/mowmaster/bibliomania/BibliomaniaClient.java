@@ -3,6 +3,7 @@ package com.mowmaster.bibliomania;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageDispenserBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageRequestorBlockEntity;
 import com.mowmaster.bibliomania.ClientSide.RequestorRenderer;
+import com.mowmaster.bibliomania.ClientSide.CraftingBookRenderer;
 import com.mowmaster.bibliomania.ClientSide.StorageDetectorRenderer;
 import com.mowmaster.bibliomania.ClientSide.LibraryControllerRenderer;
 import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
@@ -68,6 +69,10 @@ public class BibliomaniaClient {
         event.registerBlockEntityRenderer(libBlockEntityRegistry.BOOK.get(), SpinningItemRenderer::new);
         // The Compacting Book's open tier (CompactingBookBlockEntity is an ISpinningItemHolder too)
         event.registerBlockEntityRenderer(libBlockEntityRegistry.COMPACTING_BOOK.get(), SpinningItemRenderer::new);
+        // A Mass Book's selected variant (MassBookBlockEntity is an ISpinningItemHolder too)
+        event.registerBlockEntityRenderer(libBlockEntityRegistry.MASS_BOOK.get(), SpinningItemRenderer::new);
+        // A Crafting Book's grid and result on its pages
+        event.registerBlockEntityRenderer(libBlockEntityRegistry.CRAFTING_BOOK.get(), CraftingBookRenderer::new);
         // The Bestiary's spinning mob
         event.registerBlockEntityRenderer(libBlockEntityRegistry.MOB_BOOK.get(), MobBookRenderer::new);
         // The Book of Essence's mob (the same renderer: both block entities are IMobBookDisplay)

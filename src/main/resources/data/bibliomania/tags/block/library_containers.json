@@ -1,0 +1,13 @@
+{
+  "values": [
+    "minecraft:chest",
+    "minecraft:trapped_chest",
+    "minecraft:barrel",
+    "#minecraft:shulker_boxes",
+    { "id": "#c:chests/wooden", "required": false },
+    { "id": "#c:barrels/wooden", "required": false },
+    "storageslabs:slab_single",
+    "storageslabs:slab_grid",
+    "storageslabs:slab_compacting"
+  ]
+}

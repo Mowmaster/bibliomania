@@ -35,6 +35,18 @@ public class CreativeTabRegistry
                 output.accept(BlockRegistry.BREAKFAST_BOOK.get());
                 output.accept(BlockRegistry.BUILDER_BOOK.get());
                 output.accept(BlockRegistry.COMPACTING_BOOK.get());
+                output.accept(BlockRegistry.CRAFTING_BOOK.get());
+                // Each Mass Book at every tier its storage book can be made with (grass: none and copper ... boss: all seven)
+                for (int cover = 0; cover < BlockRegistry.MASS_BOOKS.size(); cover++)
+                {
+                    for (int tier = 0; tier <= Math.min(cover + 1, com.mowmaster.bibliomania.Blocks.MassBook.MassContents.MAX_TIER); tier++)
+                    {
+                        ItemStack mass = new ItemStack(BlockRegistry.MASS_BOOKS.get(cover).get());
+                        com.mowmaster.bibliomania.Blocks.MassBook.MassBookItem.setContents(mass,
+                                com.mowmaster.bibliomania.Blocks.MassBook.MassContents.EMPTY.withTier(tier));
+                        output.accept(mass);
+                    }
+                }
                 output.accept(BlockRegistry.MOB_BOOK.get());
                 output.accept(BlockRegistry.ESSENCE_BOOK.get());
                 output.accept(BlockRegistry.VILLAGER_BOOK.get());

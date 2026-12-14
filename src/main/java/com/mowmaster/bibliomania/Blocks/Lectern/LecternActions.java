@@ -1,9 +1,15 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookCrafting;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents;
 import com.mowmaster.mowlib.transport.TransportType;
 import com.mowmaster.bibliomania.Blocks.StorageBook.StorageBookBehaviours;
 import com.mowmaster.bibliomania.Blocks.StorageBook.StorageBookBehaviour;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryControllerBlockEntity;
+import com.mowmaster.bibliomania.Blocks.Library.LibraryDeposit;
+import net.minecraft.world.Containers;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import com.mowmaster.bibliomania.Blocks.CardCatalog.DrawerEntry;
 import com.mowmaster.bibliomania.Blocks.BarterBook.BarterBookItem;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
@@ -37,6 +43,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 // The Reading Lectern standing in for the whole book on its open page: clicks on the lectern do what that book does,
@@ -69,6 +77,7 @@ public final class LecternActions
         else if (book.getItem() instanceof BarterBookItem) used = BarterBookItem.lecternUse(book, held, player);
         else if (book.getItem() instanceof MobBookItem) used = MobBookItem.lecternUse(book, held, player);
         else if (book.getItem() instanceof EssenceBookItem) used = EssenceBookItem.lecternUse(book, held, player);
+        else if (book.getItem() instanceof CraftingBookItem) used = useCrafting(level, player, held, book);
         else if (book.getItem() instanceof StorageBookItem storage)
         {
             // An empty hand counts unless the book passes; an item when the book used it (not "try with empty hand")
@@ -94,6 +103,8 @@ public final class LecternActions
         // A sword's kill (and shears, milking) are the books' right-click actions in an inventory
         else if (book.getItem() instanceof MobBookItem) used = MobBookItem.lecternUse(book, held, player);
         else if (book.getItem() instanceof EssenceBookItem) used = EssenceBookItem.lecternUse(book, held, player);
+        // A Crafting Book crafts once; the result goes to the player
+        else if (book.getItem() instanceof CraftingBookItem) used = craft(level, lectern, book, player);
         else if (book.getItem() instanceof StorageBookItem storage)
         {
             used = placed(level, book, pos, copy -> storage.book().behaviour().leftClickPlaced(copy, level, pos, player));
@@ -168,6 +179,59 @@ public final class LecternActions
     {
         shelf.bookUpdated(slot);
         lectern.refresh(level, true);
+    }
+
+    // ---- Crafting Book ----
+
+    // Right-click with an item: it goes into the book's selected slot
+    private static boolean useCrafting(ServerLevel level, Player player, ItemStack held, ItemStack book)
+    {
+        if (held.isEmpty()) return false;
+        CraftingContents contents = CraftingBookItem.contents(book);
+        CraftingContents.Inserted inserted = contents.insert(contents.selected(), ItemResource.of(held), held.getCount());
+        if (inserted.count() <= 0) return false;
+        CraftingBookItem.setContents(book, inserted.contents(), level);
+        held.consume(inserted.count(), player);
+        return true;
+    }
+
+    // A redstone pulse on a lectern with a Crafting Book open: one craft, the result into the library
+    public static boolean redstoneCraft(ServerLevel level, ReadingLecternBlockEntity lectern)
+    {
+        if (!lectern.isBookOpen(level)) return false;
+        ReadingLecternBlockEntity.Page page = lectern.currentPage();
+        if (page == null || page.bookPage() >= 0) return false;
+        ItemStack book = page.shelf().getBook(page.slot());
+        if (!(book.getItem() instanceof CraftingBookItem)) return false;
+        boolean crafted = craft(level, lectern, book, null);
+        if (crafted) done(level, page.shelf(), page.slot(), lectern);
+        return crafted;
+    }
+
+    // One craft from the book, topped up from the lectern's library (CraftingBookCrafting). The result goes to the
+    // player, or with no player (redstone) into the library; the recipe's leftovers (empty buckets...) go into the
+    // library. Whatever the library can't take drops on the lectern.
+    private static boolean craft(ServerLevel level, ReadingLecternBlockEntity lectern, ItemStack book, @Nullable Player player)
+    {
+        BlockPos pos = lectern.getBlockPos();
+        LibraryControllerBlockEntity library = lectern.library(level, pos);
+        CraftingBookCrafting.Crafted crafted = CraftingBookCrafting.craft(level, CraftingBookItem.contents(book), library, pos);
+        if (crafted == null)
+        {
+            level.playSound(null, pos, SoundEvents.BUNDLE_INSERT_FAIL, SoundSource.BLOCKS, 0.8f, 1f);
+            return false;
+        }
+        CraftingBookItem.setContents(book, crafted.contents(), level);
+        List<ItemStack> toLibrary = new ArrayList<>(crafted.leftovers());
+        if (player != null) StorageInteractions.giveToPlayer(player, crafted.result());
+        else toLibrary.add(crafted.result());
+        for (ItemStack stack : toLibrary)
+        {
+            ItemStack rest = library == null ? stack : LibraryDeposit.store(library, stack, pos);
+            if (!rest.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, rest);
+        }
+        level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1f, 0.8f);
+        return true;
     }
 
     // ---- Storage books: their placed actions on a copy ----

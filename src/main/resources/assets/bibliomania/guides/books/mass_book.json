@@ -1,0 +1,80 @@
+{
+  "title": {
+    "translate": "guide.bibliomania.books.mass_book.title"
+  },
+  "items": [
+    "bibliomania:grass_mass_book",
+    "bibliomania:wool_mass_book",
+    "bibliomania:leather_mass_book",
+    "bibliomania:phantom_mass_book",
+    "bibliomania:shulker_mass_book",
+    "bibliomania:boss_mass_book"
+  ],
+  "plate": {
+    "width": 0
+  },
+  "steps": [
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.mass_book.1"
+      },
+      "ticks": 110
+    },
+    {
+      "type": "crafting",
+      "grid": [
+        "bibliomania:leather_book",
+        "minecraft:barrel"
+      ],
+      "result": "bibliomania:leather_mass_book",
+      "shapeless": true,
+      "ticks": 110
+    },
+    {
+      "type": "idle",
+      "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.mass_book.2"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "slots",
+      "slots": [
+        "bibliomania:leather_mass_book",
+        [],
+        {
+          "id": "minecraft:iron_sword",
+          "count": 1
+        }
+      ],
+      "ticks": 90,
+      "cursor": {
+        "id": "minecraft:iron_sword",
+        "count": 1
+      },
+      "from": 2,
+      "to": 0,
+      "button": "right"
+    },
+    {
+      "type": "idle",
+      "ticks": 90
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.mass_book.3"
+      },
+      "ticks": 120
+    },
+    {
+      "type": "idle",
+      "ticks": 120
+    }
+  ]
+}

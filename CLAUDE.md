@@ -21,6 +21,21 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   aliased; chains from the `mowlib:compacting` item data map, then two-way crafting recipes: `CompactingChains`;
   `Compacting` insert / extract / tooltip; `CompactingItemHandler` on a Bookcase). A MowLib filter in it (`HeldFilters`)
   limits which chains an empty book may start (`CompactingChains.filterAllows`).
+- **Mass Books** (`Blocks/MassBook/`): a storage book + a barrel (`MassBookRecipe`, contents lost) -> one kind of
+  item in big numbers, any variants of it (damage, enchantments, potions...) sharing the space (`MassContents` in
+  `bibliomania:mass_contents`: tier, selected variant, index-stable variant list, at most 256). Base capacity per cover
+  (grass 1728 ... boss 55296) x (1 + tier / 2), tier from the storage book's pages (8 none ... 64 nether star).
+  On a Bookcase: `MassShelfHandler` (fixed 256 slots). Placed like the Compacting Book, but no corner arrows (models without them; page keys pick a variant; no book arrows on a lectern either).
+- **Crafting Book** (`Blocks/CraftingBook/`, crafted like the Compacting Book with a crafting table): a 3x3 grid of
+  stacks (`CraftingContents` in `bibliomania:crafting_contents`, with the result and craftable count worked out on the
+  server on every change: `CraftingBookCrafting.refresh`). Slot = page (scroll / page keys / arrows); tooltip and HUD
+  show it 3 wide (MowLib grid `columns`). Placed: right-click a cell puts in, left-click a cell takes out, left-click
+  the right page crafts, sneaking up to a stack of the result (`craftUpTo`) (`CraftingBookRenderer` draws slot frames, items and the result). Never uses the last of a stackable item; leftovers that
+  are the same item stay in the slot, others go to the player. On a Reading Lectern (`LecternActions`): the result
+  spins above (the craftable count on the lectern's copy includes the library: `craftableWith`), left-click crafts to the player, a redstone pulse crafts into the library; the library tops up last
+  items, refills used-up buckets/bottles (or the craft fails) and replaces used-up tools with similar ones.
+  Books of Fluids with >= 1000 mB count as their bucket here and in any crafting grid (`FluidBookCraftingRecipe`,
+  `bibliomania:fluid_book_crafting`): the book stays, 1000 mB emptier.
 - **Atlas** (`Atlas/`, handheld): while carried, a live map in the top right (`ClientSide/AtlasHud`), uncovered
   round the player as they go (`ServerConfig` `[atlas] exploreRadius`, default 64) (`AtlasExplorer`, server; tiles in `AtlasSavedData` per dimension and layer, by the
   book's `bibliomania:book_id`, sent with `AtlasPayloads`). Layers (`AtlasLayers`): the surface, or 32-block slices
@@ -72,11 +87,21 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 
 - **Library** (`Blocks/Library/`, `Blocks/CardCatalog/`, `Blocks/Lectern/`, `Blocks/Deposit/`, `Blocks/Requestor/`):
   a Library Controller finds its members (`LibraryMember` block entities) through touching blocks and Librarian's Quill
-  links; the Librarian's Seal locks settings. Bookcases hold the storage books; Card Catalog drawers pick what the
-  library's Reading Lecterns show. The Storage Deposit puts things in (by hand, hoppers, pipes); the Patterned Storage
+  links; the Librarian's Seal locks settings. Other mods' containers in `#bibliomania:library_containers` (chests,
+  barrels, shulker boxes) join like Chiseled Bookshelves (`LibraryContainers`): their item handler is storage, moves
+  through them cost `[library] containerCostMultiplier` (default 4) x the usual (`countContainerMove` -> `payFor`),
+  priority in their persistent data (default 0). Bookcases hold the storage books; Card Catalog drawers pick what the
+  library's Reading Lecterns show. The Player Storage Interface (the old Storage Deposit, `Blocks/Deposit/`) puts things in (by hand, hoppers,
+  pipes); right-click with an empty hand deposits one matching stack from the main inventory (not hotbar, armour,
+  offhand, Curios) per click (`LibraryDeposit.depositOneStack`); left-click with a container (a storage book, a shulker
+  box...) fills it from the library (`fillHeld`: tops up what it has, then its filter's items, else the most plentiful
+  item; `StorageDepositEvents`); the Patterned Storage
   Requestor (9-item pattern, on a redstone pulse into the container in front) and the Storage Dispenser (one item,
-  used like a Dispenser) take things out. `LibraryDeposit` has the shared in/out code. The Bookbinder's Bone Folder
+  used like a Dispenser) take things out. `LibraryDeposit` has the shared in/out code. Into a Crafter in front the Requestor spreads the pattern over the enabled slots (`CrafterFill`: stackables round-robin over matching slots, unstackables into empty ones, in pattern order, all or nothing). The Bookbinder's Bone Folder
   turns Bibliomania blocks to face the side clicked.
+  A lectern remembers the book page it shows (`Anchor`, by Bookcase, slot and book page) so pages appearing before it
+  (stored items, craft results) don't move it; turning a page clears it. Card Catalog: a Crafting Book's drawer shows
+  its result with a crafting table badge.
   A Reading Lectern showing a whole book with pages of its own (a Ledger) has a second pair of arrows drawn on the
   book (`ReadingLecternBlock.BOOK_ARROWS`) that turn the book's pages, sealed or not; sneak + page keys do the same.
   Fill order: `LibraryPriority` (Priority Scroll; Bookcases 0-1000, Chiseled Bookshelves default 100 in their block
@@ -87,7 +112,9 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
     `IKeyPlaceable`: every book item), pick up (H, `IPickupableBlock`: `PickupableBook` block entities), page keys for
     tools (`IPageKeyTool`: the Priority Scroll)
   - the reading HUD (`#mowlib:grants_reading`: the Reading Glasses and Reading Goggles); what Bibliomania's blocks show
-    is `Reading/BibliomaniaReadings` (a `ReadingRegistry` block reader; Access Point / Controller are `IServerReadable`);
+    is `Reading/BibliomaniaReadings`; the Card Catalog's top label (hovered drawer) and the compact mode rows (MowLib
+    compact key, default K) are `Reading/CompactReadings` (`ReadingRegistry.addLabelReader` / `addCompactReader`, new
+    in MowLib with `mowlib-from-bibliomania.zip`) (a `ReadingRegistry` block reader; Access Point / Controller are `IServerReadable`);
     book items are `IReadableItem` through `ShelvedBook`
   - item filters (`HeldFilters`, `mowlib:held_filter`), the activated mode (`mowlib:activated`); old ids aliased in
     `DataComponentRegistry`

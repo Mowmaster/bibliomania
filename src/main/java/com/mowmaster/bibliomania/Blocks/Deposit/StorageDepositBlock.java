@@ -38,8 +38,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.EnumMap;
 import java.util.Map;
 
-// The Storage Deposit (storage_deposit, the modelled half block; storage_deposit_full, a full block; they work the
-// same): a library's way in. In a library (touching it, or linked with the Librarian's Quill):
+// The Player Storage Interface (was the Storage Deposit; ids storage_deposit, the modelled half block, and
+// storage_deposit_full, a full block; they work the same): a library's way in, and a player's way to fill containers. In a library (touching it, or linked with the Librarian's Quill):
 // - right-click with an item: as much of the held stack as fits goes into the library's item books
 // - right-click with a storage book, bundle, shulker box or other container: its contents go in, the container stays
 //   in hand (LibraryDeposit#emptyHeld)
@@ -48,6 +48,8 @@ import java.util.Map;
 //   item
 // - hoppers, pipes and cables can put items, fluids, energy and experience in (never take anything out): see
 //   StorageDepositEvents
+// - right-click with an empty hand: one stack from the main inventory whose item the library already has
+// - left-click holding a container (storage book, Mass Book, bundle, shulker box...): filled from the library
 // The model's front (the slot) is its north face at facing=north.
 public class StorageDepositBlock extends Block implements EntityBlock
 {
@@ -160,6 +162,40 @@ public class StorageDepositBlock extends Block implements EntityBlock
         if (!player.hasInfiniteMaterials()) stack.shrink(inserted);
         level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1f, 1.2f);
         return InteractionResult.SUCCESS;
+    }
+
+    // ---- Right-click with an empty hand: one matching stack from the main inventory (LibraryDeposit#depositOneStack) ----
+
+    @Override
+    protected @NotNull InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult)
+    {
+        if (!(level.getBlockEntity(pos) instanceof StorageDepositBlockEntity deposit)) return InteractionResult.PASS;
+        if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
+        LibraryControllerBlockEntity library = deposit.library(serverLevel, pos);
+        if (library == null)
+        {
+            message(player, "no_library");
+            return InteractionResult.SUCCESS;
+        }
+        if (LibraryDeposit.depositOneStack(library, player, pos)) level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1f, 1.2f);
+        else message(player, library.isFueled() ? "nothing_matching" : "no_knowledge");
+        return InteractionResult.SUCCESS;
+    }
+
+    // ---- Left-click with a container: filled from the library (StorageDepositEvents#onLeftClickBlock) ----
+
+    public static void fillHeld(ServerLevel level, BlockPos pos, Player player)
+    {
+        if (!(level.getBlockEntity(pos) instanceof StorageDepositBlockEntity deposit)) return;
+        LibraryControllerBlockEntity library = deposit.library(level, pos);
+        if (library == null)
+        {
+            message(player, "no_library");
+            return;
+        }
+        int moved = LibraryDeposit.fillHeld(library, player, InteractionHand.MAIN_HAND, pos);
+        if (moved > 0) level.playSound(null, pos, SoundEvents.BUNDLE_INSERT, SoundSource.BLOCKS, 1f, 1f);
+        else message(player, library.isFueled() ? "nothing_to_fill" : "no_knowledge");
     }
 
     private static void message(Player player, String key)

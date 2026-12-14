@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -71,6 +72,8 @@ public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements 
         Direction facing = state.getValue(DispenserBlock.FACING);
         ResourceHandler<ItemResource> target = level.getCapability(Capabilities.Item.BLOCK, worldPosition.relative(facing), facing.getOpposite());
         List<ItemStack> dropped = new ArrayList<>();
+        // A Crafter in front: filled so its recipe layout is kept (CrafterFill), not just stacked into the first slots
+        if (level.getBlockEntity(worldPosition.relative(facing)) instanceof CrafterBlockEntity crafter) return requestInto(level, library, crafter);
         try (Transaction transaction = Transaction.openRoot())
         {
             for (int slot = 0; slot < SLOTS; slot++)
@@ -90,6 +93,30 @@ public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements 
             transaction.commit();
         }
         for (ItemStack stack : dropped) drop(level, stack, facing);
+        return true;
+    }
+
+    // The whole pattern into a Crafter: taken from the library in a transaction, laid out by CrafterFill, and only
+    // committed (and written into the crafter) if everything was found and fits
+    private boolean requestInto(ServerLevel level, LibraryControllerBlockEntity library, CrafterBlockEntity crafter)
+    {
+        List<ItemStack> taken = new ArrayList<>();
+        try (Transaction transaction = Transaction.openRoot())
+        {
+            for (int slot = 0; slot < SLOTS; slot++)
+            {
+                ItemStack wanted = pattern.item(slot);
+                int count = pattern.count(slot);
+                if (wanted.isEmpty()) continue;
+                List<ItemStack> got = LibraryDeposit.take(library, wanted, count, pattern.exact(), worldPosition, transaction);
+                if (LibraryDeposit.total(got) < count) return false;
+                taken.addAll(got);
+            }
+            List<ItemStack> slots = CrafterFill.plan(crafter, taken);
+            if (slots == null) return false;
+            transaction.commit();
+            CrafterFill.apply(crafter, slots);
+        }
         return true;
     }
 

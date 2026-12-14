@@ -57,6 +57,9 @@ public final class GraveBeams
         {
             Grave grave = book.getGrave();
             if (grave == null || !grave.owner().equals(player.getUUID())) continue;
+            // Only while the level still has this very book there: a removed grave's client copy isn't always told it
+            // was removed (so it would stay in the list and keep its beam), but the level no longer holds it
+            if (level.getBlockEntity(book.getBlockPos()) != book) continue;
             Vec3 bottom = Vec3.atBottomCenterOf(book.getBlockPos()).add(0, 0.1, 0);
             beams.add(new Beam(bottom, new Vec3(bottom.x, level.getMaxY() + 1, bottom.z)));
         }

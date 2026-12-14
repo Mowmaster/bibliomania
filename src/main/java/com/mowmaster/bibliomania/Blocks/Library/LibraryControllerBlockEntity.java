@@ -58,6 +58,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -95,6 +96,7 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
     private static final String TAG_LOCKED = "locked";
     private static final String TAG_BOOKCASES = "bookcases";
     private static final String TAG_LECTERNS = "lecterns";
+    private static final String TAG_MEMBER_COUNT = "member_count";
 
     // LinkedHashSet: no duplicates, kept in the order they were added
     private final Set<BlockPos> linked = new LinkedHashSet<>();
@@ -106,6 +108,8 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
     private long nextScan;
     // Synced: how many of each
     private int bookcaseCount;
+    // Synced: how many blocks are in it (the compact reading HUD)
+    private int memberCount;
     private int lecternCount;
 
     // ---- Knowledge Points (LibraryCosts): the balance, and whether the library can still pay ----
@@ -151,10 +155,18 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
 
     // Pays for a transfer that has just happened inside `transaction`: false if the library can't (the caller then
     // undoes the transfer by not committing). Fuel going in is free. `at`: the block the transfer happens at.
+    // What went through storage containers (LibraryContainers) costs containerCostMultiplier times as much.
     public boolean payFor(LibraryCosts.Operation operation, TransportType<?> type, Resource resource, int amount, BlockPos at, TransactionContext transaction)
     {
+        int viaContainers = (int) Math.min(amount, containerMoved);
+        if (containerMoved != 0)
+        {
+            containerJournal.updateSnapshots(transaction);
+            containerMoved = 0;
+        }
         if (operation == LibraryCosts.Operation.INSERT && LibraryCosts.isFuel(type, resource)) return true;
-        long cost = LibraryCosts.cost(operation, type, amount, worldPosition, at);
+        long cost = LibraryCosts.cost(operation, type, amount, worldPosition, at)
+                + (long) (ServerConfig.libraryContainerCostMultiplier() - 1) * LibraryCosts.cost(operation, type, viaContainers, worldPosition, at);
         if (cost <= 0) return true;
         if (knowledge < cost) convert(cost - knowledge, transaction);
         if (knowledge < cost)
@@ -165,6 +177,32 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         knowledgeJournal.updateSnapshots(transaction);
         knowledge -= cost;
         return true;
+    }
+
+    // ---- Storage containers' share of a transfer (LibraryContainers.Counted), for payFor ----
+    // How much has gone into or out of containers since the last payFor; journalled like the knowledge, so a
+    // transaction that's undone undoes its count too
+    private long containerMoved;
+    private final SnapshotJournal<Long> containerJournal = new SnapshotJournal<>()
+    {
+        @Override
+        protected Long createSnapshot()
+        {
+            return containerMoved;
+        }
+
+        @Override
+        protected void revertToSnapshot(Long snapshot)
+        {
+            containerMoved = snapshot;
+        }
+    };
+
+    void countContainerMove(int moved, TransactionContext transaction)
+    {
+        if (moved <= 0) return;
+        containerJournal.updateSnapshots(transaction);
+        containerMoved += moved;
     }
 
     // Turns fuel from the library's storage into at least `needed` points (fewer if it runs out), fuel by fuel
@@ -336,9 +374,11 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
     }
 
     // A block the walk takes in: a library member, or a Chiseled Bookshelf
-    private static boolean joins(@Nullable BlockEntity blockEntity)
+    // (or a storage container: LibraryContainers)
+    private static boolean joins(Level level, BlockPos pos, @Nullable BlockEntity blockEntity)
     {
-        return blockEntity instanceof LibraryMember || blockEntity instanceof ChiseledBookShelfBlockEntity;
+        return blockEntity instanceof LibraryMember || blockEntity instanceof ChiseledBookShelfBlockEntity
+                || LibraryContainers.isContainer(level, pos, blockEntity);
     }
 
     public List<ReadingLecternBlockEntity> lecterns()
@@ -429,6 +469,56 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         return taken;
     }
 
+    // How much of each item the library holds, most first, for filling a container from it (the Player Storage
+    // Interface): every book and shelf, but a Compacting Book only by its most compacted tier (its other tiers are the
+    // same items counted again).
+    public List<ResourceStack<ItemResource>> itemTotalsForFilling()
+    {
+        java.util.Map<ItemResource, Long> totals = new java.util.LinkedHashMap<>();
+        if (level == null) return List.of();
+        for (BlockPos pos : members)
+        {
+            if (!level.isLoaded(pos)) continue;
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            List<ResourceHandler<ItemResource>> parts = new ArrayList<>();
+            if (blockEntity instanceof BookcaseBlockEntity shelf)
+            {
+                for (int slot = 0; slot < BookcaseBlockEntity.SLOTS; slot++)
+                {
+                    ItemStack book = shelf.getBook(slot);
+                    if (book.getItem() instanceof com.mowmaster.bibliomania.Blocks.CompactingBook.CompactingBookItem)
+                    {
+                        com.mowmaster.mowlib.compacting.CompactingContents contents = com.mowmaster.bibliomania.Blocks.CompactingBook.CompactingBookItem.contents(book);
+                        int top = contents.size() - 1;
+                        if (top >= 0 && contents.amount(top) > 0) totals.merge(contents.resource(top), (long) contents.amount(top), Long::sum);
+                        continue;
+                    }
+                    ResourceHandler<ItemResource> part = shelf.bookHandler(slot, TransportTypes.ITEMS.get());
+                    if (part != null) parts.add(part);
+                }
+            }
+            else if (blockEntity instanceof ChiseledBookShelfBlockEntity shelf) parts.add(VanillaContainerWrapper.of(shelf));
+            else if (LibraryContainers.isContainer(level, pos, blockEntity))
+            {
+                ResourceHandler<ItemResource> container = LibraryContainers.handler(level, pos);
+                if (container != null) parts.add(container);
+            }
+            for (ResourceHandler<ItemResource> part : parts)
+            {
+                for (int index = 0; index < part.size(); index++)
+                {
+                    ItemResource resource = part.getResource(index);
+                    long amount = part.getAmountAsLong(index);
+                    if (!resource.isEmpty() && amount > 0) totals.merge(resource, amount, Long::sum);
+                }
+            }
+        }
+        List<ResourceStack<ItemResource>> sorted = new ArrayList<>();
+        for (var entry : totals.entrySet()) sorted.add(new ResourceStack<>(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, entry.getValue())));
+        sorted.sort(Comparator.comparingInt((ResourceStack<ItemResource> stack) -> -stack.amount()));
+        return sorted;
+    }
+
     // Where the book with this bibliomania:book_id is on the library's shelves
     public record BookPlace(BookcaseBlockEntity shelf, int slot) {}
 
@@ -492,6 +582,12 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
             else if (withChiseled && blockEntity instanceof ChiseledBookShelfBlockEntity shelf)
             {
                 stores.add(new Store<>(LibraryPriority.of(shelf), VanillaContainerWrapper.of(shelf), true));
+            }
+            else if (LibraryContainers.isContainer(level, pos, blockEntity))
+            {
+                // A chest, barrel...: its slots, counted for the cost multiplier (null: a double chest's other half)
+                ResourceHandler<ItemResource> container = LibraryContainers.handler(level, pos);
+                if (container != null) stores.add(new Store<>(LibraryPriority.of(blockEntity), new LibraryContainers.Counted(container, this), false));
             }
         }
         // List#sort is stable: equal priorities keep the walk order
@@ -700,6 +796,11 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         return bookcaseCount;
     }
 
+    public int getMemberCount()
+    {
+        return memberCount;
+    }
+
     public int getLecternCount()
     {
         return lecternCount;
@@ -725,7 +826,7 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
             BlockPos pos = queue.poll();
             if (pos.equals(worldPosition) || found.contains(pos) || removed.contains(pos) || !level.isLoaded(pos)) continue;
             BlockEntity joining = level.getBlockEntity(pos);
-            if (!joins(joining)) continue;
+            if (!joins(level, pos, joining)) continue;
             if (joining instanceof LibraryMember member && inOtherLibrary(level, member, pos)) continue;
             found.add(pos.immutable());
             for (Direction direction : Direction.values()) queue.add(pos.relative(direction));
@@ -751,8 +852,9 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         members = List.copyOf(found);
         memberSet = Set.copyOf(found);
         setFueled(hasFuel());
-        if (bookcases != bookcaseCount || lecterns != lecternCount)
+        if (bookcases != bookcaseCount || lecterns != lecternCount || found.size() != memberCount)
         {
+            memberCount = found.size();
             bookcaseCount = bookcases;
             lecternCount = lecterns;
             sync();
@@ -784,7 +886,7 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
             removed.add(target);
             change = LinkChange.REMOVED;
         }
-        else if (!joins(level.getBlockEntity(target))) return LinkChange.NOT_A_MEMBER;
+        else if (!joins(level, target, level.getBlockEntity(target))) return LinkChange.NOT_A_MEMBER;
         else if (Math.abs(target.getX() - worldPosition.getX()) > linkRange() || Math.abs(target.getY() - worldPosition.getY()) > linkRange()
                 || Math.abs(target.getZ() - worldPosition.getZ()) > linkRange()) return LinkChange.TOO_FAR;
         else
@@ -839,6 +941,7 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         output.putBoolean(TAG_LOCKED, locked);
         output.putInt(TAG_BOOKCASES, bookcaseCount);
         output.putInt(TAG_LECTERNS, lecternCount);
+        output.putInt(TAG_MEMBER_COUNT, memberCount);
         output.store(TAG_DISPLAY_BOOK, ItemStack.OPTIONAL_CODEC, displayBook);
         output.putLong(TAG_KNOWLEDGE, knowledge);
         output.putBoolean(TAG_FUELED, fueled);
@@ -856,6 +959,7 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         locked = input.getBooleanOr(TAG_LOCKED, false);
         bookcaseCount = input.getIntOr(TAG_BOOKCASES, 0);
         lecternCount = input.getIntOr(TAG_LECTERNS, 0);
+        memberCount = input.getIntOr(TAG_MEMBER_COUNT, 0);
         displayBook = input.read(TAG_DISPLAY_BOOK, ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
         knowledge = input.getLongOr(TAG_KNOWLEDGE, 0L);
         fueled = input.getBooleanOr(TAG_FUELED, true);

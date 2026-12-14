@@ -1,0 +1,191 @@
+package com.mowmaster.bibliomania.Reading;
+
+import com.mowmaster.bibliomania.BibliomaniaReferences;
+import com.mowmaster.bibliomania.Blocks.BarterBook.BarterContents;
+import com.mowmaster.bibliomania.Blocks.Book.PickupableBook;
+import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
+import com.mowmaster.bibliomania.Blocks.CardCatalog.CardCatalogBlock;
+import com.mowmaster.bibliomania.Blocks.CardCatalog.CardCatalogBlockEntity;
+import com.mowmaster.bibliomania.Blocks.CardCatalog.DrawerEntry;
+import com.mowmaster.bibliomania.Blocks.CropBook.CropContents;
+import com.mowmaster.bibliomania.Blocks.CropBook.CropProfile;
+import com.mowmaster.bibliomania.Blocks.EssenceBook.EssenceContents;
+import com.mowmaster.bibliomania.Blocks.Library.LibraryControllerBlockEntity;
+import com.mowmaster.bibliomania.Blocks.MassBook.MassBookItem;
+import com.mowmaster.bibliomania.Blocks.MassBook.MassContents;
+import com.mowmaster.bibliomania.Blocks.MobBook.MobBookContents;
+import com.mowmaster.bibliomania.Blocks.StorageBook.StorageBookBlockEntity;
+import com.mowmaster.bibliomania.Blocks.VillagerBook.VillagerContents;
+import com.mowmaster.bibliomania.Items.DataComponentRegistry;
+import com.mowmaster.mowlib.compacting.CompactingContents;
+import com.mowmaster.mowlib.paging.PagedContents;
+import com.mowmaster.mowlib.reading.ReadingContext;
+import com.mowmaster.mowlib.reading.ReadingLabel;
+import com.mowmaster.mowlib.reading.ReadingRegistry;
+import com.mowmaster.mowlib.registry.MowLibDataComponents;
+import com.mowmaster.mowlib.transport.TransportType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.ResourceStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// Bibliomania's entries on the small label of MowLib's reading HUD (ReadingLabel):
+// - a Card Catalog always uses the label: its name, then the drawer looked at (its item's icon and name)
+// - compact mode (MowLib's compact key): one row per block, worked out from the placed book as its item:
+//   Bestiary: its animal and count, and a wheat that's faded while they can't be fed again yet
+//   Trader's Ledger: the trade on show; Book of Barter: its gold
+//   storage books (and the Breakfast Club, Builder's Book): the open page's item and count
+//   Book of Essence: its essence % until complete, then its mob and how many are stored
+//   Farmer's Almanac: its crop and stage; Compacting Book: its most compacted tier; Mass Book: its item and total
+//   Books of Fluids / Experience / Energy: amount / capacity; Bookcase: space used; Library Controller: its blocks
+//   anything else: just its name (MowLib's plain label)
+public final class CompactReadings
+{
+    private CompactReadings() {}
+
+    public static void register()
+    {
+        ReadingRegistry.addLabelReader(CompactReadings::catalog);
+        ReadingRegistry.addCompactReader(CompactReadings::compact);
+    }
+
+    private static ReadingLabel label(BlockState state, List<ReadingLabel.Row> rows)
+    {
+        return new ReadingLabel(new ItemStack(state.getBlock()), state.getBlock().getName(), rows);
+    }
+
+    // ---- Card Catalogs (always) ----
+
+    private static @Nullable ReadingLabel catalog(ReadingContext context)
+    {
+        if (!(context.blockEntity() instanceof CardCatalogBlockEntity catalog) || !(context.state().getBlock() instanceof CardCatalogBlock block)) return null;
+        DrawerEntry entry = catalog.drawer(block.drawerAt(context.state(), context.hit()));
+        List<ReadingLabel.Row> rows = new ArrayList<>();
+        if (entry != null && !entry.icon().isEmpty())
+        {
+            rows.add(ReadingLabel.Row.item(entry.icon().copyWithCount(1), entry.title().orElse(entry.icon().getHoverName())));
+        }
+        return label(context.state(), rows);
+    }
+
+    // ---- Compact mode ----
+
+    private static @Nullable ReadingLabel compact(ReadingContext context)
+    {
+        BlockState state = context.state();
+        if (context.blockEntity() instanceof BookcaseBlockEntity shelf)
+        {
+            float used = shelf.fullness();
+            return used < 0 ? null : label(state, List.of(ReadingLabel.Row.text(hud("shelf_used", Math.round(used * 100)))));
+        }
+        if (context.blockEntity() instanceof LibraryControllerBlockEntity controller)
+        {
+            return label(state, List.of(ReadingLabel.Row.text(hud("compact_members", controller.getMemberCount()))));
+        }
+        if (context.blockEntity() instanceof StorageBookBlockEntity book)
+        {
+            TransportType<?> type = book.type();
+            return label(state, List.of(ReadingLabel.Row.text(hud("compact_amount",
+                    type.amountText(book.amount()), type.amountText(book.getCapacity(type))))));
+        }
+        if (context.blockEntity() instanceof PickupableBook placed)
+        {
+            ReadingLabel.Row row = bookRow(placed.toItem(), context.level().getGameTime());
+            return row == null ? null : label(state, List.of(row));
+        }
+        return null;
+    }
+
+    // One row for a book, from its item's data, or null (then just its name)
+    public static @Nullable ReadingLabel.Row bookRow(ItemStack book, long now)
+    {
+        MobBookContents mobs = book.get(DataComponentRegistry.MOB_CONTENTS.get());
+        if (mobs != null && mobs.type().isPresent())
+        {
+            EntityType<?> type = mobs.type().get();
+            return ReadingLabel.Row.item(egg(type), hud("compact_count", type.getDescription(), mobs.total()))
+                    .withAfter(new ItemStack(Items.WHEAT), mobs.onCooldown(now));
+        }
+        EssenceContents essence = book.get(DataComponentRegistry.ESSENCE_CONTENTS.get());
+        if (essence != null && essence.isSet())
+        {
+            EntityType<?> type = essence.type().get();
+            return ReadingLabel.Row.item(egg(type), essence.complete()
+                    ? hud("compact_count", type.getDescription(), essence.stored())
+                    : hud("compact_essence", essence.percent()));
+        }
+        VillagerContents villager = book.get(DataComponentRegistry.VILLAGER_CONTENTS.get());
+        if (villager != null)
+        {
+            MerchantOffer offer = villager.currentOffer();
+            if (offer == null) return null;
+            ItemStack cost = offer.getCostA(), result = offer.getResult();
+            return ReadingLabel.Row.item(result.copyWithCount(1), hud("drawer_trade_line", cost.getCount(), cost.getHoverName(),
+                    result.getCount(), result.getHoverName()));
+        }
+        BarterContents barter = book.get(DataComponentRegistry.BARTER_CONTENTS.get());
+        if (barter != null) return ReadingLabel.Row.item(new ItemStack(Items.GOLD_INGOT), hud("compact_gold", barter.gold()));
+        CropContents crop = book.get(DataComponentRegistry.CROP_CONTENTS.get());
+        if (crop != null)
+        {
+            CropProfile profile = crop.profile();
+            if (profile == null || crop.seed().isEmpty()) return null;
+            ItemStack seed = new ItemStack(crop.seed().get());
+            return ReadingLabel.Row.item(seed, hud("compact_stage", seed.getHoverName(), crop.stage() + 1, profile.stages().size()));
+        }
+        CompactingContents compacting = book.get(MowLibDataComponents.COMPACTING_CONTENTS.get());
+        if (compacting != null && compacting.isSet())
+        {
+            int top = compacting.size() - 1;
+            ItemStack shown = compacting.stack(top, 1);
+            return ReadingLabel.Row.item(shown, hud("compact_count", shown.getHoverName(), compacting.amount(top)));
+        }
+        // A Crafting Book: what it makes and how many times it can
+        com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents crafting = book.get(DataComponentRegistry.CRAFTING_CONTENTS.get());
+        if (crafting != null)
+        {
+            ItemStack makes = crafting.resultStack();
+            if (makes.isEmpty()) return null;
+            return ReadingLabel.Row.item(makes.copyWithCount(1), hud("compact_count", makes.getHoverName(), crafting.craftable()));
+        }
+        MassContents mass = book.get(DataComponentRegistry.MASS_CONTENTS.get());
+        if (mass != null && book.getItem() instanceof MassBookItem massItem)
+        {
+            if (mass.isEmpty()) return null;
+            ItemStack shown = mass.shown();
+            return ReadingLabel.Row.item(shown, hud("compact_amount_of", new ItemStack(shown.getItem()).getHoverName(),
+                    String.format("%,d", mass.total()), String.format("%,d", massItem.capacity(book))));
+        }
+        PagedContents pages = book.get(MowLibDataComponents.PAGED_CONTENTS.get());
+        if (pages != null)
+        {
+            int page = pages.selectedPage();
+            ResourceStack<ItemResource> stack = pages.stack(page);
+            if (stack.isEmpty()) return ReadingLabel.Row.text(hud("compact_page_empty", page + 1, pages.pages()));
+            ItemStack shown = stack.resource().toStack(1);
+            return ReadingLabel.Row.item(shown, hud("compact_page", page + 1, pages.pages(), shown.getHoverName(), stack.amount()));
+        }
+        return null;
+    }
+
+    // The mob's spawn egg (26.1+: byId gives an Optional holder of the egg), or nothing
+    private static ItemStack egg(EntityType<?> type)
+    {
+        return SpawnEggItem.byId(type).map(ItemStack::new).orElse(ItemStack.EMPTY);
+    }
+
+    private static MutableComponent hud(String key, Object... args)
+    {
+        return Component.translatable("hud." + BibliomaniaReferences.MODID + "." + key, args);
+    }
+}
