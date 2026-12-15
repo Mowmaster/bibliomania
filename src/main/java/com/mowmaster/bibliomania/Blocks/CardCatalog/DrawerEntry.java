@@ -214,6 +214,17 @@ public record DrawerEntry(Kind kind, ItemStack icon, ItemStack badge, Optional<U
                 subject = type.get().getDescription();
             }
         }
+        else if (item instanceof com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem)
+        {
+            // What it makes, with a crafting table in the corner (as a trade's price)
+            ItemStack makes = com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem.contents(held).resultStack();
+            if (!makes.isEmpty())
+            {
+                icon = makes.copyWithCount(1);
+                badge = new ItemStack(Items.CRAFTING_TABLE);
+                subject = icon.getHoverName();
+            }
+        }
         else if (item instanceof BarterBookItem)
         {
             icon = new ItemStack(Items.PIGLIN_HEAD);

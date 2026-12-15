@@ -366,7 +366,7 @@
   "guide.bibliomania.books.mass_book.title": "Mass Books",
   "guide.bibliomania.books.mass_book.1": "A storage book and a barrel make a Mass Book: one kind of item, lots of it. The storage book's metal multiplies how much (x1 to x4); what it held is lost",
   "guide.bibliomania.books.mass_book.2": "Any variant of its item goes in (damaged tools, enchanted books, potions...), all sharing the space. Right-click items onto it, or onto the placed book",
-  "guide.bibliomania.books.mass_book.3": "Page keys or the corner arrows pick a variant to take out. On a Bookcase it is storage for the library",
+  "guide.bibliomania.books.mass_book.3": "The page keys (or scrolling over it) pick a variant to take out. On a Bookcase it is storage for the library",
   "hud.bibliomania.compact_count": "%1$s x%2$s",
   "hud.bibliomania.compact_essence": "Essence: %s%%",
   "hud.bibliomania.compact_gold": "Gold: %s",

@@ -143,6 +143,18 @@ public final class CraftingBookCrafting
     // How many times the grid can be crafted on its own (no library): the smallest of each used slot's supply
     private static int craftable(CraftingContents contents, Match match)
     {
+        return craftable(contents, match, null);
+    }
+
+    // The same, counting what the library can top up with (a Crafting Book open on a Reading Lectern)
+    public static int craftableWith(ServerLevel level, CraftingContents contents, @Nullable LibraryControllerBlockEntity library)
+    {
+        Match match = match(level, recipeGrid(contents));
+        return match == null ? 0 : craftable(contents, match, library);
+    }
+
+    private static int craftable(CraftingContents contents, Match match, @Nullable LibraryControllerBlockEntity library)
+    {
         long count = MAX_COUNT;
         for (int slot = 0; slot < CraftingContents.SIZE; slot++)
         {
@@ -153,9 +165,23 @@ public final class CraftingBookCrafting
                 count = Math.min(count, fluidBuckets(one));
                 continue;
             }
-            if (staysPut(one, match.leftovers().get(slot))) continue;
+            ItemStack leftover = match.leftovers().get(slot);
+            if (staysPut(one, leftover)) continue;
             int amount = contents.amount(slot);
-            count = Math.min(count, one.getMaxStackSize() > 1 ? amount - 1 : 1);
+            // A tool that wears as it's used (the leftover is itself, a little more worn): its durability left
+            if (amount == 1 && !leftover.isEmpty() && ItemStack.isSameItem(one, leftover))
+            {
+                if (one.isDamageableItem()) count = Math.min(count, one.getMaxDamage() - one.getDamageValue());
+                continue;
+            }
+            long supply = one.getMaxStackSize() > 1 ? amount - 1 : 1;
+            if (library != null)
+            {
+                // Stackables and containers (buckets, bottles) exactly the same; tools at any wear
+                boolean exact = one.getMaxStackSize() > 1 || !leftover.isEmpty() || LibraryDeposit.isFluidBucket(one);
+                supply += library.countMatching(one, exact);
+            }
+            count = Math.min(count, supply);
         }
         return (int) Math.max(0, count);
     }
@@ -164,6 +190,43 @@ public final class CraftingBookCrafting
     private static boolean staysPut(ItemStack used, ItemStack leftover)
     {
         return !leftover.isEmpty() && ItemStack.isSameItemSameComponents(used, leftover);
+    }
+
+    // ---- Crafting several times (sneak + left-click: up to a stack of the result) ----
+
+    // results: each craft's result; times: how many crafts happened (0: none, then the contents are unchanged)
+    public record CraftedMany(CraftingContents contents, List<ItemStack> results, List<ItemStack> leftovers, int times) {}
+
+    // Crafts until `maxItems` of the result are made (or it stops: something ran out, the recipe changed)
+    public static CraftedMany craftUpTo(ServerLevel level, CraftingContents contents, @Nullable LibraryControllerBlockEntity library,
+                                        BlockPos at, int maxItems)
+    {
+        CraftingContents current = contents;
+        List<ItemStack> results = new ArrayList<>();
+        List<ItemStack> leftovers = new ArrayList<>();
+        int made = 0, times = 0;
+        ItemStack first = ItemStack.EMPTY;
+        // At most 64 crafts, so a recipe making nothing much can't loop for long
+        while (made < maxItems && times < 64)
+        {
+            Crafted crafted = craft(level, current, library, at);
+            if (crafted == null) break;
+            if (!first.isEmpty() && !ItemStack.isSameItemSameComponents(first, crafted.result())) break;
+            if (first.isEmpty()) first = crafted.result();
+            current = crafted.contents();
+            results.add(crafted.result());
+            leftovers.addAll(crafted.leftovers());
+            made += crafted.result().getCount();
+            times++;
+        }
+        return new CraftedMany(current, results, leftovers, times);
+    }
+
+    // How many of the result one sneak + left-click aims for: a stack of it (one craft for unstackable results)
+    public static int stackOf(CraftingContents contents)
+    {
+        ItemStack result = contents.resultStack();
+        return result.isEmpty() ? 1 : result.getMaxStackSize();
     }
 
     // ---- Crafting once ----

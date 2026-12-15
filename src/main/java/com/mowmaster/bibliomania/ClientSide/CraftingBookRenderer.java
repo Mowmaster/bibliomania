@@ -1,6 +1,9 @@
 package com.mowmaster.bibliomania.ClientSide;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mowmaster.bibliomania.BibliomaniaReferences;
+import net.minecraft.resources.Identifier;
 import com.mojang.math.Axis;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlock;
@@ -10,6 +13,7 @@ import com.mowmaster.mowlib.block.HorizontalFacing;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -35,6 +39,11 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
     private static final float SELECTED_ITEM = 2.6f;
     private static final float RESULT_ITEM = 5.5f;
     private static final float TEXT_HEIGHT = 1.2f;
+    // The slot frames under the items: an inventory slot's look, the grid's cells square, the result's slot bigger
+    private static final Identifier SLOT = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "textures/block/book/crafting_slot.png");
+    private static final Identifier OUTPUT_SLOT = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "textures/block/book/crafting_output_slot.png");
+    private static final float CELL_SLOT = 2.5f;
+    private static final float OUTPUT_SLOT_SIZE = 6.5f;
 
     private final ItemModelResolver itemModelResolver;
 
@@ -79,6 +88,16 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
         poseStack.rotate(Axis.YP.rotationDegrees(-90f * state.turns));
         poseStack.translate(-0.5, 0, -0.5);
         Font font = Minecraft.getInstance().font;
+        // The slots first, just above the page; the result's slot always (the 10th "slot")
+        float resultX = (float) (CraftingBookBlock.OUTPUT_BOX.minX() + CraftingBookBlock.OUTPUT_BOX.maxX()) / 2;
+        float resultZ = (float) (CraftingBookBlock.OUTPUT_BOX.minZ() + CraftingBookBlock.OUTPUT_BOX.maxZ()) / 2;
+        for (int slot = 0; slot < CraftingContents.SIZE; slot++)
+        {
+            float x = (CraftingBookBlock.CELL_X[slot % 3] + CraftingBookBlock.CELL_X[slot % 3 + 1]) / 2;
+            float z = (CraftingBookBlock.CELL_Z[slot / 3] + CraftingBookBlock.CELL_Z[slot / 3 + 1]) / 2;
+            square(poseStack, collector, SLOT, x, z, CELL_SLOT, state.top + 0.05f, state.lightCoords);
+        }
+        square(poseStack, collector, OUTPUT_SLOT, resultX, resultZ, OUTPUT_SLOT_SIZE, state.top + 0.05f, state.lightCoords);
         for (int slot = 0; slot < CraftingContents.SIZE; slot++)
         {
             if (state.items[slot].isEmpty()) continue;
@@ -86,16 +105,15 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
             float z = (CraftingBookBlock.CELL_Z[slot / 3] + CraftingBookBlock.CELL_Z[slot / 3 + 1]) / 2;
             float size = slot == state.selected ? SELECTED_ITEM : CELL_ITEM;
             item(poseStack, collector, state.items[slot], x, z, size, state.top + 0.2f, state.lightCoords);
-            if (state.counts[slot] > 1) text(poseStack, collector, font, Integer.toString(state.counts[slot]), x + 1.25f, z + 1.5f, state.top + 0.4f, state.lightCoords);
+            if (state.counts[slot] > 1) text(poseStack, collector, font, Integer.toString(state.counts[slot]), x + 1.2f, z + 1.2f, state.top + 0.4f, WHITE, state.lightCoords);
         }
         if (!state.result.isEmpty())
         {
-            float x = (float) (CraftingBookBlock.OUTPUT_BOX.minX() + CraftingBookBlock.OUTPUT_BOX.maxX()) / 2;
-            float z = (float) (CraftingBookBlock.OUTPUT_BOX.minZ() + CraftingBookBlock.OUTPUT_BOX.maxZ()) / 2;
+            float x = resultX, z = resultZ;
             item(poseStack, collector, state.result, x, z, RESULT_ITEM, state.top + 0.2f, state.lightCoords);
-            if (state.resultCount > 1) text(poseStack, collector, font, Integer.toString(state.resultCount), x + 2.75f, z + 2.75f, state.top + 0.4f, state.lightCoords);
-            // How many times it can be made, under the result
-            text(poseStack, collector, font, "x" + state.craftable, x + 2.75f, z + 4.5f, state.top + 0.4f, state.lightCoords);
+            if (state.resultCount > 1) text(poseStack, collector, font, Integer.toString(state.resultCount), x + 3f, z + 3f, state.top + 0.4f, WHITE, state.lightCoords);
+            // How many times it can be made, under the result's slot
+            text(poseStack, collector, font, "x" + state.craftable, x + 3.25f, z + 5.0f, state.top + 0.4f, BLACK, state.lightCoords);
         }
         poseStack.popPose();
     }
@@ -114,7 +132,7 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
     }
 
     // Text lying face up on the page, its bottom right corner at (x, z) in pixels
-    private static void text(PoseStack poseStack, SubmitNodeCollector collector, Font font, String string, float x, float z, float y, int light)
+    private static void text(PoseStack poseStack, SubmitNodeCollector collector, Font font, String string, float x, float z, float y, int color, int light)
     {
         FormattedCharSequence text = Component.literal(string).getVisualOrderText();
         float scale = TEXT_HEIGHT * PX / font.lineHeight;
@@ -123,8 +141,30 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
         poseStack.rotate(Axis.XP.rotationDegrees(-90));
         poseStack.scale(scale, -scale, scale);
         collector.submitText(poseStack, -font.width(text), -font.lineHeight, text, false, Font.DisplayMode.POLYGON_OFFSET,
-                light, 0xFF000000, 0, 0);
+                light, color, 0, 0);
         poseStack.popPose();
+    }
+
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int BLACK = 0xFF000000;
+
+    // A square of `texture` lying face up on the page, centred at (x, z), `size` pixels across, at height y (pixels).
+    // Its top (v 0) is away from the reader. Corners go round as vanilla's up faces do (counter-clockwise from above).
+    private static void square(PoseStack poseStack, SubmitNodeCollector collector, Identifier texture, float x, float z, float size, float y, int light)
+    {
+        float x0 = (x - size / 2) * PX, x1 = (x + size / 2) * PX, z0 = (z - size / 2) * PX, z1 = (z + size / 2) * PX, yy = y * PX;
+        collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(texture), (pose, buffer) -> {
+            vertex(buffer, pose, x0, yy, z0, 0, 0, light);
+            vertex(buffer, pose, x0, yy, z1, 0, 1, light);
+            vertex(buffer, pose, x1, yy, z1, 1, 1, light);
+            vertex(buffer, pose, x1, yy, z0, 1, 0, light);
+        });
+    }
+
+    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z, float u, float v, int light)
+    {
+        buffer.addVertex(pose, x, y, z).setColor(WHITE).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                .setNormal(pose, 0, 1, 0);
     }
 
     public static class State extends BlockEntityRenderState

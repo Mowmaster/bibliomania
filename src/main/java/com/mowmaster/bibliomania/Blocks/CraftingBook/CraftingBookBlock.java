@@ -28,7 +28,7 @@ import org.jetbrains.annotations.NotNull;
 // - right-click a grid cell with an item: it goes into that cell (up to a stack); anywhere else on the book: into the
 //   selected cell (the corner arrows / page keys move the selection)
 // - left-click a grid cell: takes 1 out (sneak: all of it)
-// - left-click the right page: crafts once, using the book's items (never the last of a stackable item); the result and
+// - left-click the right page: crafts once (sneaking: up to a stack of the result), using the book's items (never the last of a stackable item); the result and
 //   anything the recipe leaves (empty buckets...) go to the player
 // - sneak + right-click with an empty hand: picks it up, contents and all
 public class CraftingBookBlock extends BookBlock
@@ -154,14 +154,16 @@ public class CraftingBookBlock extends BookBlock
         if (part < 0) return;
         if (part == OUTPUT)
         {
-            CraftingBookCrafting.Crafted crafted = CraftingBookCrafting.craft(level, book.contents(), null, pos);
-            if (crafted == null)
+            // Sneaking: up to a stack of the result; otherwise once
+            int aim = player.isShiftKeyDown() ? CraftingBookCrafting.stackOf(book.contents()) : 1;
+            CraftingBookCrafting.CraftedMany crafted = CraftingBookCrafting.craftUpTo(level, book.contents(), null, pos, aim);
+            if (crafted.times() <= 0)
             {
                 level.playSound(null, pos, SoundEvents.BUNDLE_INSERT_FAIL, SoundSource.BLOCKS, 0.8f, 1f);
                 return;
             }
             book.setContents(crafted.contents());
-            StorageInteractions.giveToPlayer(player, crafted.result());
+            for (ItemStack result : crafted.results()) StorageInteractions.giveToPlayer(player, result);
             for (ItemStack leftover : crafted.leftovers()) StorageInteractions.giveToPlayer(player, leftover);
             level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1f, 0.8f);
             return;

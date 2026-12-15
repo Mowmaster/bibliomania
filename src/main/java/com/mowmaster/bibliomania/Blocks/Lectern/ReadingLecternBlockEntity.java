@@ -1,6 +1,9 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookCrafting;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents;
+import com.mowmaster.bibliomania.Items.DataComponentRegistry;
 import com.mowmaster.mowlib.blockentity.CBSyncedBlockEntity;
 import com.mowmaster.bibliomania.Atlas.AtlasItem;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryCosts;
@@ -219,6 +222,34 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
         return null;
     }
 
+    // The page shown last: its Bookcase, slot and book page (not saved). Pages that appear or go before it (items
+    // stored, a craft's result) move its number, so refresh finds it again by these. Cleared when the page is turned.
+    private record Anchor(BlockPos shelf, int slot, int bookPage) {}
+
+    private @Nullable Anchor anchor;
+
+    // The anchored page's number now: that page, or (emptied) the next page of the same book, or its last; -1 if the
+    // book is gone
+    private int indexOf(Anchor at)
+    {
+        int index = 0;
+        for (BookcaseBlockEntity shelf : cases())
+        {
+            for (int slot = 0; slot < BookcaseBlockEntity.SLOTS; slot++)
+            {
+                List<Integer> pages = shownPages(shelf.getBook(slot));
+                if (slot == at.slot() && shelf.getBlockPos().equals(at.shelf()))
+                {
+                    if (pages.isEmpty()) return -1;
+                    for (int i = 0; i < pages.size(); i++) if (pages.get(i) >= at.bookPage()) return index + i;
+                    return index + pages.size() - 1;
+                }
+                index += pages.size();
+            }
+        }
+        return -1;
+    }
+
     // Server: the open page
     public @Nullable Page currentPage()
     {
@@ -312,6 +343,7 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
                 if (each == shelf && s == slot)
                 {
                     page = index;
+                    anchor = null;
                     refresh(level, true);
                     return;
                 }
@@ -393,6 +425,8 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
         selectedItem = null;
         selectedType = null;
         page = pageCount <= 0 ? 0 : Math.floorMod(newPage, pageCount);
+        // A page turned on purpose: show that number, not the page shown before
+        anchor = null;
         setChanged();
         if (level instanceof ServerLevel serverLevel) refresh(serverLevel, true);
     }
@@ -534,7 +568,14 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
             return;
         }
         int open = count <= 0 ? 0 : Math.min(page, count - 1);
+        // Stay on the same book page when pages before it come or go (items stored, a craft's result)
+        if (anchor != null)
+        {
+            int kept = indexOf(anchor);
+            if (kept >= 0) open = kept;
+        }
         Page current = resolve(open);
+        anchor = current == null ? null : new Anchor(current.shelf().getBlockPos(), current.slot(), current.bookPage());
         ItemStack newShown = ItemStack.EMPTY;
         int newAmount = 0;
         ItemStack newBook = ItemStack.EMPTY;
@@ -547,12 +588,16 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
             {
                 newShown = newBook.copyWithCount(1);
                 newAmount = 1;
-                // A Crafting Book shows what it makes (spinning above, as the open page's item)
-                ItemStack makes = CraftingBookItem.contents(newBook).resultStack();
+                // A Crafting Book shows what it makes (spinning above, as the open page's item), and how many times
+                // it can be made counts what the library can top up with (on the shown copy only)
+                CraftingContents crafting = CraftingBookItem.contents(newBook);
+                ItemStack makes = crafting.resultStack();
                 if (newBook.getItem() instanceof CraftingBookItem && !makes.isEmpty())
                 {
                     newShown = makes.copyWithCount(1);
                     newAmount = makes.getCount();
+                    int craftable = CraftingBookCrafting.craftableWith(level, crafting, library);
+                    newBook.set(DataComponentRegistry.CRAFTING_CONTENTS.get(), crafting.withResult(makes, craftable));
                 }
             }
             else if (newBook.getItem() instanceof IPagedStorageItem paged)

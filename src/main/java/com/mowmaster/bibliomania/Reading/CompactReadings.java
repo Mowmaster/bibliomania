@@ -98,6 +98,13 @@ public final class CompactReadings
             return label(state, List.of(ReadingLabel.Row.text(hud("compact_amount",
                     type.amountText(book.amount()), type.amountText(book.getCapacity(type))))));
         }
+        // A Reading Lectern with a whole book open: that book's row (a Crafting Book's count includes the library)
+        if (context.blockEntity() instanceof com.mowmaster.bibliomania.Blocks.Lectern.ReadingLecternBlockEntity lectern
+                && lectern.showsWholeBook() && !lectern.getShownBook().isEmpty())
+        {
+            ReadingLabel.Row row = bookRow(lectern.getShownBook(), context.level().getGameTime());
+            return row == null ? null : label(state, List.of(row));
+        }
         if (context.blockEntity() instanceof PickupableBook placed)
         {
             ReadingLabel.Row row = bookRow(placed.toItem(), context.level().getGameTime());

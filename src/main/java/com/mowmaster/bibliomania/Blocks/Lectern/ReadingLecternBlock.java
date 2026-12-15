@@ -269,6 +269,8 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
     // A book whose own pages can turn (a Ledger with more than one trade)
     private static boolean hasOwnPages(ItemStack book)
     {
+        // Mass Books have no arrows drawn (sneak + the page keys still pick a variant)
+        if (book.getItem() instanceof com.mowmaster.bibliomania.Blocks.MassBook.MassBookItem) return false;
         return book.getItem() instanceof IPageable pageable && pageable.getPageCount(book) > 1;
     }
 

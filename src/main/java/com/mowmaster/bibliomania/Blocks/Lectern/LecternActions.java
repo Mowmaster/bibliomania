@@ -215,16 +215,22 @@ public final class LecternActions
     {
         BlockPos pos = lectern.getBlockPos();
         LibraryControllerBlockEntity library = lectern.library(level, pos);
-        CraftingBookCrafting.Crafted crafted = CraftingBookCrafting.craft(level, CraftingBookItem.contents(book), library, pos);
-        if (crafted == null)
+        CraftingContents contents = CraftingBookItem.contents(book);
+        // A sneaking player: up to a stack of the result; otherwise (and redstone) once
+        int aim = player != null && player.isShiftKeyDown() ? CraftingBookCrafting.stackOf(contents) : 1;
+        CraftingBookCrafting.CraftedMany crafted = CraftingBookCrafting.craftUpTo(level, contents, library, pos, aim);
+        if (crafted.times() <= 0)
         {
             level.playSound(null, pos, SoundEvents.BUNDLE_INSERT_FAIL, SoundSource.BLOCKS, 0.8f, 1f);
             return false;
         }
         CraftingBookItem.setContents(book, crafted.contents(), level);
         List<ItemStack> toLibrary = new ArrayList<>(crafted.leftovers());
-        if (player != null) StorageInteractions.giveToPlayer(player, crafted.result());
-        else toLibrary.add(crafted.result());
+        for (ItemStack result : crafted.results())
+        {
+            if (player != null) StorageInteractions.giveToPlayer(player, result);
+            else toLibrary.add(result);
+        }
         for (ItemStack stack : toLibrary)
         {
             ItemStack rest = library == null ? stack : LibraryDeposit.store(library, stack, pos);
