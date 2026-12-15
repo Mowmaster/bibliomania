@@ -379,7 +379,7 @@
   "block.bibliomania.crafting_book": "Crafting Book",
   "tooltip.bibliomania.crafting_empty": "Empty: a 3x3 crafting grid that holds stacks",
   "tooltip.bibliomania.crafting_no_recipe": "Makes nothing yet",
-  "tooltip.bibliomania.crafting_makes": "Makes: %1$s %2$s (x%3$s)",
+  "tooltip.bibliomania.crafting_makes": "Makes: %1$s %2$s (%3$s can be made)",
   "tooltip.bibliomania.crafting_slot": "Slot %1$s: %2$s %3$s",
   "tooltip.bibliomania.crafting_slot_empty": "Slot %1$s: Empty",
   "guide.bibliomania.books.crafting_book.title": "Crafting Book",

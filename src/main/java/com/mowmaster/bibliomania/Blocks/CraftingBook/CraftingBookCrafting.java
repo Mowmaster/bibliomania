@@ -156,6 +156,7 @@ public final class CraftingBookCrafting
     private static int craftable(CraftingContents contents, Match match, @Nullable LibraryControllerBlockEntity library)
     {
         long count = MAX_COUNT;
+        List<Shared> shared = new ArrayList<>();
         for (int slot = 0; slot < CraftingContents.SIZE; slot++)
         {
             ItemStack one = contents.one(slot);
@@ -174,16 +175,53 @@ public final class CraftingBookCrafting
                 if (one.isDamageableItem()) count = Math.min(count, one.getMaxDamage() - one.getDamageValue());
                 continue;
             }
-            long supply = one.getMaxStackSize() > 1 ? amount - 1 : 1;
-            if (library != null)
+            // What the slot gives on its own: all but the last of a stack, or its one unstackable item
+            long own = one.getMaxStackSize() > 1 ? amount - 1 : 1;
+            if (library == null)
             {
-                // Stackables and containers (buckets, bottles) exactly the same; tools at any wear
-                boolean exact = one.getMaxStackSize() > 1 || !leftover.isEmpty() || LibraryDeposit.isFluidBucket(one);
-                supply += library.countMatching(one, exact);
+                count = Math.min(count, own);
+                continue;
             }
-            count = Math.min(count, supply);
+            // With a library: slots using the same item share what the library has of it (8 plank slots and 82 planks
+            // in the library are 10 crafts, not 82). Stackables and containers (buckets, bottles) match exactly; tools at any wear.
+            boolean exact = one.getMaxStackSize() > 1 || !leftover.isEmpty() || LibraryDeposit.isFluidBucket(one);
+            Shared group = null;
+            for (Shared each : shared)
+            {
+                if (each.exact() == exact && LibraryDeposit.matches(ItemResource.of(one), each.item(), exact)) group = each;
+            }
+            if (group == null)
+            {
+                group = new Shared(one, exact, new ArrayList<>());
+                shared.add(group);
+            }
+            group.own().add(own);
+        }
+        for (Shared group : shared)
+        {
+            count = Math.min(count, crafts(group.own(), library.countMatching(group.item(), group.exact()), count));
         }
         return (int) Math.max(0, count);
+    }
+
+    // Slots using one item (a record: a small value class with its fields, constructor and getters written by Java)
+    private record Shared(ItemStack item, boolean exact, List<Long> own) {}
+
+    // The most crafts (at most `max`) when each slot first uses its own supply and then takes one from the shared
+    // `library` amount per craft: c crafts need the sum of (c - own) over the slots that have run out. Binary search:
+    // halve the range each step until the largest c that fits is found.
+    private static long crafts(List<Long> own, long library, long max)
+    {
+        long low = 0, high = max;
+        while (low < high)
+        {
+            long mid = (low + high + 1) / 2;
+            long needed = 0;
+            for (long slot : own) needed += Math.max(0, mid - slot);
+            if (needed <= library) low = mid;
+            else high = mid - 1;
+        }
+        return low;
     }
 
     // A leftover that is the very same item as what was used: nothing changes in that slot

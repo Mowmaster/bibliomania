@@ -88,6 +88,12 @@ public record CraftingContents(int selected, List<ResourceStack<ItemResource>> s
         return full / SIZE;
     }
 
+    // How many result items can be made: crafts x the result's count (4 crafts of 4 planks: 16)
+    public long craftableItems()
+    {
+        return (long) craftable * result.amount();
+    }
+
     public ItemStack resultStack()
     {
         return result.isEmpty() ? ItemStack.EMPTY : result.resource().toStack(result.amount());

@@ -151,7 +151,7 @@ public class CraftingBookItem extends BlockItem implements ShelvedBook, IPageabl
         for (Component line : lines(stack)) tooltip.accept(line);
     }
 
-    // "Makes: 4 Oak Planks (x12)" or "Empty: put a recipe in it"
+    // "Makes: 4 Oak Planks (48 can be made)" or "Empty: put a recipe in it"
     public static List<Component> lines(ItemStack stack)
     {
         CraftingContents contents = contents(stack);
@@ -163,7 +163,7 @@ public class CraftingBookItem extends BlockItem implements ShelvedBook, IPageabl
         }
         ItemStack result = contents.resultStack();
         if (result.isEmpty()) lines.add(tip("crafting_no_recipe").withStyle(ChatFormatting.GRAY));
-        else lines.add(tip("crafting_makes", result.getCount(), result.getHoverName(), contents.craftable()).withStyle(ChatFormatting.WHITE));
+        else lines.add(tip("crafting_makes", result.getCount(), result.getHoverName(), contents.craftableItems()).withStyle(ChatFormatting.WHITE));
         return lines;
     }
 

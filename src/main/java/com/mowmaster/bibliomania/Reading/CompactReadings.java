@@ -163,7 +163,7 @@ public final class CompactReadings
         {
             ItemStack makes = crafting.resultStack();
             if (makes.isEmpty()) return null;
-            return ReadingLabel.Row.item(makes.copyWithCount(1), hud("compact_count", makes.getHoverName(), crafting.craftable()));
+            return ReadingLabel.Row.item(makes.copyWithCount(1), hud("compact_count", makes.getHoverName(), crafting.craftableItems()));
         }
         MassContents mass = book.get(DataComponentRegistry.MASS_CONTENTS.get());
         if (mass != null && book.getItem() instanceof MassBookItem massItem)

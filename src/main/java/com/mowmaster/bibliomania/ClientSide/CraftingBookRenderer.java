@@ -75,7 +75,7 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
         }
         ItemStack result = contents.resultStack();
         state.resultCount = result.getCount();
-        state.craftable = contents.craftable();
+        state.craftable = contents.craftableItems();
         itemModelResolver.updateForTopItem(state.result, result, ItemDisplayContext.FIXED, book.getLevel(), null, 20);
     }
 
@@ -173,7 +173,7 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
         float top;
         int selected;
         int resultCount;
-        int craftable;
+        long craftable;
         final int[] counts = new int[CraftingContents.SIZE];
         final ItemStackRenderState[] items = new ItemStackRenderState[CraftingContents.SIZE];
         final ItemStackRenderState result = new ItemStackRenderState();
