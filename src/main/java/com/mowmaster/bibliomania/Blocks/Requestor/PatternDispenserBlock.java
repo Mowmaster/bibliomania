@@ -1,5 +1,14 @@
 package com.mowmaster.bibliomania.Blocks.Requestor;
 
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneControllable;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneMode;
+import com.mowmaster.bibliomania.ServerConfig;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import org.jetbrains.annotations.Nullable;
 import com.mowmaster.mowlib.items.tools.FilterToolItem;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryMember;
@@ -29,11 +38,49 @@ import org.jetbrains.annotations.NotNull;
 // - the page keys while looking at a cell: one more or fewer (sneaking: 8); Requestor only, see its block entity
 // - right-click with MowLib's Filter Tool: fuzzy matching (the default: stored items at any damage count) or exact
 // The Librarian's Seal locks the pattern. The Bookbinder's Bone Folder turns the block to face another way.
+// Its redstone mode (RedstoneMode, switched with the Redstone Controller) says when it works:
+// - DEFAULT: on a redstone pulse, as a Dispenser (DispenserBlock#tick, 4 ticks after the signal comes on)
+// - TOGGLED: every interval (ServerConfig [library] redstoneInterval) while it has no signal
+// - PULSED: every interval while it has one
+// "Has a signal" is the dispenser's own TRIGGERED property, which DispenserBlock keeps up to date (a signal into the
+// block, or into the block above it, as for any Dispenser).
 public abstract class PatternDispenserBlock extends DispenserBlock
 {
     protected PatternDispenserBlock(Properties properties)
     {
         super(properties);
+    }
+
+    // ---- Redstone modes ----
+
+    private static RedstoneMode mode(Level level, BlockPos pos)
+    {
+        return level.getBlockEntity(pos) instanceof RedstoneControllable modal ? modal.redstoneMode(Direction.UP) : RedstoneMode.DEFAULT;
+    }
+
+    // The pulse's own job (scheduled by DispenserBlock when a signal comes on): only in the default mode
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random)
+    {
+        if (mode(level, pos) == RedstoneMode.DEFAULT) super.tick(state, level, pos, random);
+    }
+
+    // The timed modes: a server ticker that works every interval while (un)powered. (Spread over the interval by the
+    // block's position, so a wall of them doesn't all work on the same tick.)
+    @Override
+    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type)
+    {
+        if (level.isClientSide()) return null;
+        return (tickLevel, pos, tickState, blockEntity) -> timedTick((ServerLevel) tickLevel, pos, tickState);
+    }
+
+    private void timedTick(ServerLevel level, BlockPos pos, BlockState state)
+    {
+        RedstoneMode mode = mode(level, pos);
+        if (mode == RedstoneMode.DEFAULT) return;
+        if (Math.floorMod(level.getGameTime() + pos.asLong(), ServerConfig.libraryRedstoneInterval()) != 0) return;
+        boolean powered = state.getValue(TRIGGERED);
+        if (mode == RedstoneMode.TOGGLED ? !powered : powered) dispenseFrom(level, state, pos);
     }
 
     // The pattern's block entity at pos, or null

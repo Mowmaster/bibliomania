@@ -262,6 +262,11 @@ public final class ServerConfig
                     "joined to a library (a chest, barrel... in #bibliomania:library_containers) rather than its books. Default 4.")
             .defineInRange("containerCostMultiplier", 4, 1, 1000);
 
+    private static final ModConfigSpec.IntValue LIBRARY_REDSTONE_INTERVAL = BUILDER
+            .comment("Ticks between the timed redstone modes' actions (set with the Redstone Controller): a Storage Detector's",
+                    "pulses, and a Patterned Storage Requestor or Storage Dispenser working while (un)powered. 20 ticks = 1 second. Default 40.")
+            .defineInRange("redstoneInterval", 40, 1, 72000);
+
     // defineListAllowEmpty: a list setting that may be left empty; the last argument checks each entry
     private static final ModConfigSpec.ConfigValue<List<? extends String>> LIBRARY_FUEL = BUILDER
             .comment("What a library turns into Knowledge Points when it needs them, taken from its own storage (first entry first).",
@@ -418,6 +423,7 @@ public final class ServerConfig
     public static int libraryDistancePercent()  { return get(LIBRARY_DISTANCE_PERCENT); }
     public static List<? extends String> libraryFuel() { return get(LIBRARY_FUEL); }
     public static int libraryContainerCostMultiplier() { return get(LIBRARY_CONTAINER_COST_MULTIPLIER); }
+    public static int libraryRedstoneInterval() { return get(LIBRARY_REDSTONE_INTERVAL); }
 
     // ConfigValue<T> is the common type of every config value: one generic method reads them all
     private static <T> T get(ModConfigSpec.ConfigValue<T> value)

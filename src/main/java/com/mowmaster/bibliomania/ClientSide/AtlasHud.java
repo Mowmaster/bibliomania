@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.ClientSide;
 
+import com.mowmaster.bibliomania.Compat.ExtraSlots;
 import com.mowmaster.mowlib.client.HudAnchor;
 import com.mowmaster.mowlib.reading.ReadingSight;
 import com.mowmaster.bibliomania.Atlas.AtlasClientCache;
@@ -22,25 +23,33 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.MapColor;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
 // The Atlas's map, while an Atlas is held (or, wearing Reading Goggles, anywhere in the inventory: see shown). Placed
-// and sized by the client config [atlas_map] (by default the top right of the screen, 64 GUI pixels):
+// and sized by the client config [atlas_map] (by default the top right of the screen, 80 GUI pixels):
 // 64 x 64 pixels, centred on the player (north up), each pixel `scale` blocks (the Atlas's zoom), in vanilla map
 // colours; unexplored ground is plain paper. Its markers on top: points of interest as their item (half size),
 // banners as a little flag in their colour, lodestones as a red X; the player as a white dot. Under it, the nearest
 // lodestone marker in this dimension: its distance and an arrow pointing to it.
+// The frame, ground, flags and Xs are one texture (AtlasMapTexture), painted again only when they change; the rest is
+// drawn on top each frame.
+// An Atlas worn in a Curios slot follows that slot's eye button: switched to hidden, no map (one held in hand still
+// shows). While the map is in the top-right corner, the game's effect icons move under it (moveEffects).
 // The tiles come from the server (AtlasClientCache): asked for when the Atlas or dimension changes, or every 8 chunks
 // walked; newly explored ones arrive by themselves, and the server sends a fresh set when the player's layer changes
 // (AtlasLayers: the surface, or a 32-block underground slice, its top and bottom y shown in the map's corners).
@@ -50,9 +59,9 @@ public final class AtlasHud
     private AtlasHud() {}
 
     private static final Identifier LAYER = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "atlas_map");
-    private static final int MAP = 64;
-    private static final int BORDER = 0xFF6B4E2A;
-    private static final int PAPER = 0xFFD8C7A1;
+    static final int MAP = 64;
+    static final int BORDER = 0xFF6B4E2A;
+    static final int PAPER = 0xFFD8C7A1;
     private static final int TEXT = 0xFFFFFFFF;
     // Text sizes: the tracker; banner names; the slice's heights in the map's corners
     private static final float TEXT_SCALE = 0.75f;
@@ -104,69 +113,107 @@ public final class AtlasHud
     }
 
     // The Atlas the map shows: wearing Reading Goggles (the helmet enchantment, or the Reading Glasses), the carried
-    // one (AtlasItem.carried); otherwise one in hand (main hand first), or one worn in a Curios charm slot. EMPTY: no map.
+    // one (AtlasItem.carried: one worn in a Curios charm slot first); otherwise one in hand (main hand first), or one
+    // worn in a charm slot. EMPTY: no map.
+    // A worn Atlas whose slot is switched to hidden (Curios' eye button) shows no map, and with Reading Goggles the
+    // inventory isn't searched past it either: only an Atlas in hand shows then.
     public static ItemStack shown(LocalPlayer player)
     {
-        if (ReadingSight.canRead(player)) return AtlasItem.carried(player);
+        ExtraSlots.SlotItem worn = wornAtlas(player);
+        if (ReadingSight.canRead(player))
+        {
+            if (worn != null) return worn.visible() ? worn.stack() : held(player);
+            return AtlasItem.carried(player);
+        }
+        ItemStack held = held(player);
+        if (!held.isEmpty()) return held;
+        return worn != null && worn.visible() ? worn.stack() : ItemStack.EMPTY;
+    }
+
+    // An Atlas in the player's hands (main hand first), or EMPTY
+    private static ItemStack held(LocalPlayer player)
+    {
         for (InteractionHand hand : InteractionHand.values())
         {
-            ItemStack held = player.getItemInHand(hand);
-            if (held.getItem() instanceof AtlasItem) return held;
+            ItemStack stack = player.getItemInHand(hand);
+            if (stack.getItem() instanceof AtlasItem) return stack;
         }
-        return AtlasItem.worn(player);
+        return ItemStack.EMPTY;
+    }
+
+    // An Atlas in an extra slot (Curios), with its slot's shown/hidden switch, or null
+    private static ExtraSlots.@Nullable SlotItem wornAtlas(LocalPlayer player)
+    {
+        for (ExtraSlots.SlotItem item : ExtraSlots.items(player))
+        {
+            if (item.stack().getItem() instanceof AtlasItem) return item;
+        }
+        return null;
+    }
+
+    // F1 hides the HUD. Stonecutter: before 26.2 that was the hideGui option
+    private static boolean hudHidden(Minecraft minecraft)
+    {
+        //? if >=26.2 {
+        return minecraft.gui.hud.isHidden();
+        //?} else
+        //return minecraft.options.hideGui;
+    }
+
+    // Where the map goes (client config [atlas_map]): the top-left corner of the space it takes, that space (the map
+    // with its frame, and the tracker line under it) and the scale from its 64 map pixels to `size` GUI pixels.
+    // A record: a small class of final fields, with its constructor and getters written by Java.
+    private record Placement(int x, int y, int width, int height, float zoom) {}
+
+    private static Placement placement(int guiWidth, int guiHeight)
+    {
+        int size = ClientConfig.ATLAS_SIZE.get();
+        float zoom = size / (float) MAP;
+        int width = size + 4, height = size + 4 + Math.round(10 * zoom);
+        int x = ClientConfig.ATLAS_ANCHOR.get().x(guiWidth, width) + ClientConfig.ATLAS_X.get();
+        int y = ClientConfig.ATLAS_ANCHOR.get().y(guiHeight, height) + ClientConfig.ATLAS_Y.get();
+        x = HudAnchor.keepOnScreen(x, width, guiWidth);
+        y = HudAnchor.keepOnScreen(y, height, guiHeight);
+        return new Placement(x, y, width, height, zoom);
     }
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker)
     {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        // F1 hides the HUD. Stonecutter: before 26.2 that was the hideGui option
-        //? if >=26.2 {
-        boolean hidden = minecraft.gui.hud.isHidden();
-        //?} else
-        //boolean hidden = minecraft.options.hideGui;
-        if (player == null || hidden) return;
+        if (player == null)
+        {
+            AtlasMapTexture.release();
+            return;
+        }
+        if (hudHidden(minecraft)) return;
         ItemStack atlas = shown(player);
-        if (atlas.isEmpty()) return;
+        if (atlas.isEmpty())
+        {
+            // No map: its texture isn't kept (it's made again when a map shows)
+            AtlasMapTexture.release();
+            return;
+        }
         AtlasData data = AtlasItem.data(atlas);
         int scale = data.scale();
         int centerX = player.getBlockX(), centerZ = player.getBlockZ();
 
-        // Where and how big (client config [atlas_map]): the map is drawn 64 x 64 at the origin, then the GUI's pose
-        // moves it to its place and scales it to `size` (the frame, markers and tracker with it)
-        int size = ClientConfig.ATLAS_SIZE.get();
-        float zoom = size / (float) MAP;
-        // The space it takes: the map with its frame, and the tracker line under it
-        int width = size + 4, height = size + 4 + Math.round(10 * zoom);
-        int x = ClientConfig.ATLAS_ANCHOR.get().x(graphics.guiWidth(), width) + ClientConfig.ATLAS_X.get();
-        int y = ClientConfig.ATLAS_ANCHOR.get().y(graphics.guiHeight(), height) + ClientConfig.ATLAS_Y.get();
-        x = HudAnchor.keepOnScreen(x, width, graphics.guiWidth());
-        y = HudAnchor.keepOnScreen(y, height, graphics.guiHeight());
+        // The map is drawn 64 x 64 at the origin, then the GUI's pose moves it to its place and scales it to `size`
+        // (the frame, markers and tracker with it)
+        Placement place = placement(graphics.guiWidth(), graphics.guiHeight());
         graphics.pose().pushMatrix();
-        graphics.pose().translate(x + 2, y + 2);
-        graphics.pose().scale(zoom, zoom);
+        graphics.pose().translate(place.x() + 2, place.y() + 2);
+        graphics.pose().scale(place.zoom(), place.zoom());
         int left = 0, top = 0;
         // The map's inner side (towards the middle of the screen): the slice's heights go there
-        boolean labelsLeft = x + width / 2 > graphics.guiWidth() / 2;
+        boolean labelsLeft = place.x() + place.width() / 2 > graphics.guiWidth() / 2;
 
-        // Frame and paper
-        graphics.fill(left - 2, top - 2, left + MAP + 2, top + MAP + 2, BORDER);
-        graphics.fill(left, top, left + MAP, top + MAP, PAPER);
-        // The ground: one pixel per `scale` blocks, read at the pixel's top-left block. A map the Atlas hasn't unlocked
-        // (AtlasUnlocks: underground, the Nether, the End...) stays blank paper.
+        // Frame, paper, ground (blank paper on a map the Atlas hasn't unlocked: AtlasUnlocks), flags and Xs: one picture
         boolean unlocked = AtlasUnlocks.unlocked(data, player.level().dimension(), AtlasClientCache.layer);
-        for (int px = 0; unlocked && px < MAP; px++)
-        {
-            for (int pz = 0; pz < MAP; pz++)
-            {
-                int packed = AtlasClientCache.color(centerX + (px - MAP / 2) * scale, centerZ + (pz - MAP / 2) * scale);
-                if (packed <= 3) continue;
-                // getColorFromPackedId: vanilla's colour for a packed map colour (ARGB)
-                graphics.fill(left + px, top + pz, left + px + 1, top + pz + 1, MapColor.getColorFromPackedId(packed));
-            }
-        }
+        AtlasMapTexture.draw(graphics, left, top, centerX, centerZ, scale, unlocked, data.markers(), player.level().dimension());
 
-        // Markers in this dimension that are on the map
+        // Markers in this dimension that are on the map: what the picture can't hold (items, banner names), and the
+        // nearest lodestone for the tracker
         AtlasData.Marker nearest = null;
         double nearestDistance = Double.MAX_VALUE;
         for (AtlasData.Marker marker : data.markers())
@@ -184,7 +231,7 @@ public final class AtlasHud
             int mx = left + MAP / 2 + Math.floorDiv(marker.pos().getX() - centerX, scale);
             int mz = top + MAP / 2 + Math.floorDiv(marker.pos().getZ() - centerZ, scale);
             if (mx < left || mx >= left + MAP || mz < top || mz >= top + MAP) continue;
-            drawMarker(graphics, minecraft.font, marker, mx, mz);
+            drawMarkerTop(graphics, minecraft.font, marker, mx, mz);
         }
         // The player: a white dot with a dark edge
         int cx = left + MAP / 2, cz = top + MAP / 2;
@@ -204,8 +251,92 @@ public final class AtlasHud
         graphics.pose().popMatrix();
     }
 
-    // Also used by AtlasScreen
+    // ---- The effect icons under the map ----
+
+    // Whether this frame's effect icons were moved (the move is undone after them)
+    private static boolean effectsMoved;
+
+    // The game draws the effect icons in the top-right corner, where the map goes by default: while the map is shown
+    // there and covers them, they're moved under it (under the tracker line too), or to its left if there's no room
+    // below. Done by moving the GUI's pose just for the effects layer: pushed before it (Pre, last of all listeners, so
+    // nothing cancels the layer after the push) and popped after it (Post, which comes only when the layer was drawn).
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void moveEffects(RenderGuiLayerEvent.Pre event)
+    {
+        if (!event.getName().equals(VanillaGuiLayers.EFFECTS)) return;
+        effectsMoved = false;
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null || hudHidden(minecraft) || shown(player).isEmpty()) return;
+        // How the game lays them out (Hud#extractEffects): 24 x 24 icons 25 pixels apart from the right edge,
+        // beneficial ones in a row at y 1 (16 in the demo), harmful ones in a second row 26 pixels lower
+        int beneficial = 0, harmful = 0;
+        for (MobEffectInstance effect : player.getActiveEffects())
+        {
+            if (!effect.showIcon() || !IClientMobEffectExtensions.of(effect).isVisibleInGui(effect)) continue;
+            if (effect.getEffect().value().isBeneficial()) beneficial++;
+            else harmful++;
+        }
+        if (beneficial + harmful == 0) return;
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
+        int guiWidth = graphics.guiWidth(), guiHeight = graphics.guiHeight();
+        int iconsTop = minecraft.isDemo() ? 16 : 1;
+        int iconsBottom = iconsTop + (harmful > 0 ? 26 : 0) + 24;
+        int iconsLeft = guiWidth - 25 * Math.max(beneficial, harmful);
+        Placement place = placement(guiWidth, guiHeight);
+        boolean covered = place.x() < guiWidth && place.x() + place.width() > iconsLeft
+                && place.y() < iconsBottom && place.y() + place.height() > iconsTop;
+        if (!covered) return;
+        int dx = 0, dy = place.y() + place.height() + 1 - iconsTop;
+        // No room under the map: to its left instead (the icons' right edge 1 pixel left of the map)
+        if (iconsBottom + dy > guiHeight)
+        {
+            dy = 0;
+            dx = place.x() - guiWidth;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(dx, dy);
+        effectsMoved = true;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void moveEffectsBack(RenderGuiLayerEvent.Post event)
+    {
+        if (!effectsMoved || !event.getName().equals(VanillaGuiLayers.EFFECTS)) return;
+        event.getGuiGraphics().pose().popMatrix();
+        effectsMoved = false;
+    }
+
+    // ---- Markers (also used by AtlasScreen) ----
+
+    // A whole marker: its shape (flag, X) then what goes over it (item, name)
     static void drawMarker(GuiGraphicsExtractor graphics, Font font, AtlasData.Marker marker, int x, int z)
+    {
+        switch (marker.kind())
+        {
+            case BANNER ->
+            {
+                // A little flag: a dark pole and the banner's colour
+                graphics.fill(x - 1, z - 3, x, z + 3, 0xFF3A2A1A);
+                graphics.fill(x, z - 3, x + 3, z + 1, 0xFF000000 | marker.color());
+            }
+            case LODESTONE ->
+            {
+                // A red X
+                for (int step = -2; step <= 2; step++)
+                {
+                    graphics.fill(x + step, z + step, x + step + 1, z + step + 1, 0xFFD02020);
+                    graphics.fill(x + step, z - step, x + step + 1, z - step + 1, 0xFFD02020);
+                }
+            }
+            default -> {}
+        }
+        drawMarkerTop(graphics, font, marker, x, z);
+    }
+
+    // What a marker draws over its shape: a point of interest's item, a banner's name. (The HUD map paints the shapes
+    // into its texture: AtlasMapTexture, the same pixels as drawMarker's.)
+    static void drawMarkerTop(GuiGraphicsExtractor graphics, Font font, AtlasData.Marker marker, int x, int z)
     {
         switch (marker.kind())
         {
@@ -218,23 +349,9 @@ public final class AtlasHud
                 graphics.item(new ItemStack(marker.icon()), 0, 0);
                 graphics.pose().popMatrix();
             }
-            case BANNER ->
-            {
-                // A little flag: a dark pole and the banner's colour
-                graphics.fill(x - 1, z - 3, x, z + 3, 0xFF3A2A1A);
-                graphics.fill(x, z - 3, x + 3, z + 1, 0xFF000000 | marker.color());
-                // Its custom name under it, like a vanilla map: half size, on a see-through dark backing
-                marker.name().ifPresent(name -> drawName(graphics, font, name, x, z + 4));
-            }
-            case LODESTONE ->
-            {
-                // A red X
-                for (int step = -2; step <= 2; step++)
-                {
-                    graphics.fill(x + step, z + step, x + step + 1, z + step + 1, 0xFFD02020);
-                    graphics.fill(x + step, z - step, x + step + 1, z - step + 1, 0xFFD02020);
-                }
-            }
+            // Its custom name under it, like a vanilla map: half size, on a see-through dark backing
+            case BANNER -> marker.name().ifPresent(name -> drawName(graphics, font, name, x, z + 4));
+            default -> {}
         }
     }
 

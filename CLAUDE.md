@@ -47,6 +47,15 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   `bibliomania:atlas`. Right-click at nothing opens the full map (`ClientSide/AtlasScreen`: drag, scroll zoom, marker
   tooltips; `AtlasPayloads.RequestAll` sends every explored tile). Sits on Bookcases/Chiseled Bookshelves (no
   storage), skipped by lecterns.
+  - The HUD map's frame, ground, banner flags and lodestone Xs are one 70x70 `DynamicTexture` (`ClientSide/AtlasMapTexture`,
+    registered with the TextureManager), painted on the CPU and uploaded only when the player's block, zoom, unlock,
+    tiles (`AtlasClientCache.version`), markers or dimension change; one `blit` a frame, then items, banner names, the
+    player dot, corner heights and the tracker on top (about 3-8 GUI elements instead of up to ~4,100 single-pixel
+    fills). Released when no map shows, on logout and on resource reload. `AtlasScreen` still fills runs per row.
+  - An Atlas worn in a Curios slot follows that slot's eye toggle (`ExtraSlots.SlotItem#visible`): hidden, no HUD (one
+    in hand still shows). While the HUD covers the vanilla effect icons (top right by default), they're moved under
+    the map and tracker (or to its left without room): `AtlasHud#moveEffects`, a pose push in `RenderGuiLayerEvent.Pre`
+    (LOWEST) for `VanillaGuiLayers.EFFECTS`, popped in `Post`.
 - **Death book** (`DeathBookHandler`): on player death, a Book of Death is placed holding all drops (Curios slots
   included: Curios adds them to `LivingDropsEvent` at HIGHEST) plus the player's head.
   - Free grave (`ServerConfig` `[death_book] freeGrave`, default true): no book needed. The block entity keeps a
@@ -62,7 +71,8 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   `Compat/Curios/CuriosSlots` fills it, installed from the constructor behind `ModList.isLoaded("curios")`. Slots
   are data: `data/bibliomania/curios/entities/bibliomania.json` (head + charm for players),
   `data/curios/tags/item/head.json` (Reading Glasses) and `charm.json` (Atlas). An Atlas in a charm slot is the
-  carried one and shows the HUD; glasses in a head slot count for MowLib's `ReadingSight` (`addCondition`).
+  carried one and shows the HUD (unless its slot is toggled hidden: `SlotItem#visible` from Curios' `getRenders()`);
+  glasses in a head slot count for MowLib's `ReadingSight` (`addCondition`).
 - **Crafting chain**: knife parts by knapping (flint in both hands on stone / a log: MowLib Dual Handed recipes in
   `data/bibliomania/mowlib/dual_handed_recipe/`) -> `knife_stone`
   (MowLib `CraftingToolItem`, loses 1 durability per craft) -> fibers (grass: 20% from `#bibliomania:grass_fiber_plants`
@@ -99,6 +109,17 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   Requestor (9-item pattern, on a redstone pulse into the container in front) and the Storage Dispenser (one item,
   used like a Dispenser) take things out. `LibraryDeposit` has the shared in/out code. Into a Crafter in front the Requestor spreads the pattern over the enabled slots (`CrafterFill`: stackables round-robin over matching slots, unstackables into empty ones, in pattern order, all or nothing). The Bookbinder's Bone Folder
   turns Bibliomania blocks to face the side clicked.
+  Storage Detector (`Blocks/Detector/`): per face an item, a count (default 1, 0 and up) and a redstone mode.
+  Right-click with an item sets it (count 1); with the same item +1 (sneak +10); left-click -1 (sneak -10; a pickaxe
+  mines it instead; `StorageDetectorEvents` also lets sneak + right-click with an item reach the block); sneak +
+  right-click with an empty hand clears it. The count is drawn under the face's item (`StorageDetectorRenderer`).
+  Redstone modes (`Blocks/Redstone/RedstoneMode`, `RedstoneControllable`), switched with the Redstone Controller
+  (`Items/RedstoneControllerItem`: knife + redstone torch; right-click cycles, sneak cycles back; in
+  `LibraryToolEvents` so blocks don't take the click): Detector face DEFAULT = signal while stock < count, TOGGLED =
+  while stock > count, PULSED = a 2-tick pulse every interval while stock < count; Requestor / Storage Dispenser
+  DEFAULT = on a signal (vanilla dispenser trigger), TOGGLED = every interval while unpowered, PULSED = every interval
+  while powered (`PatternDispenserBlock`: `tick` only acts in DEFAULT, a ticker does the timed modes, powered =
+  `TRIGGERED`). Interval: `ServerConfig` `[library] redstoneInterval` (default 40 ticks).
   A lectern remembers the book page it shows (`Anchor`, by Bookcase, slot and book page) so pages appearing before it
   (stored items, craft results) don't move it; turning a page clears it. Card Catalog: a Crafting Book's drawer shows
   its result with a crafting table badge.
@@ -205,6 +226,11 @@ Set up the same way as MowLib.
 - Config types are `LOCAL` / `SYNCED` on 26.3 (`COMMON` / `SERVER` on 26.1). `EntityType#is(tag)` and `EntityType.byString` are gone: use
     `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag)` and `.getOptional(Identifier)`.
 - Entities not added to a level have no ID; call `setId(-1)` (like spawner display mobs) before rendering or `die()`.
+- GUI: every `fill`/`blit`/`text`/`item` call is its own element, and adding one checks it against the others
+  (`GuiRenderState`), so thousands per frame cost O(n^2). Draw many pixels as one texture (`DynamicTexture` +
+  `NativeImage#setPixel`, which takes ARGB; `TextureManager#register` / `release`; `blit(RenderPipelines.GUI_TEXTURED,
+  id, x, y, u, v, w, h, texW, texH)`; see `AtlasMapTexture`). Don't import `RenderPipeline` itself: its package differs
+  (26.1 `com.mojang.blaze3d.pipeline`, 26.3 `com.mojang.renderpearl.api.pipeline`).
 
 ## Model conventions
 - Texture slots `#texture_one/two/three`; `cullface` only on faces at the block edge; glow via
@@ -217,8 +243,12 @@ Set up the same way as MowLib.
   `neoforged/.github` (`primers/26.1`, `26.2`, `26.3`); for 26.1.2, the `26.1.x` branch. NeoForge's docs are in `neoforged/Documentation` (`docs/`).
   NeoForge's test mods (`tests/`) and patch files show real 26.3 call sites. MowLib and CrystalBlocks compile on this
   version.
-- The cloud environment can't download Minecraft, so you can't run Gradle: say which lines are unverified, and I'll
-  compile and paste errors. Compiling this mod's Java together with MowLib's source with plain `javac` does catch
-  calls to MowLib classes or methods that don't exist.
+- Gradle itself isn't run here, but both versions can be compiled for real (Mojang's and NeoForge's servers are
+  reachable): get a JDK 25 (Adoptium's API), run the NeoForge installer (`neoforge-<v>-installer.jar --install-client
+  <dir>`, with an empty `launcher_profiles.json` there) for the patched Minecraft jar and NeoForge's libraries, add the
+  vanilla libraries from Mojang's version JSON, the Curios API jar and JetBrains annotations, compile MowLib's
+  `src/main/java`, then this mod's, with `javac --release 25`. For 26.1.2, first turn both source trees into their
+  26.1.2 form (pick the `//?` branches, undo the `replacements.string` renames, leave out MowLib's datagen). Say
+  what was checked this way and what only runs in game; I still build and paste errors.
 - For simple model fixes (a missing `tintindex`, `#`, texture key), just tell me the line to change; only send a model
   file when the geometry changes.

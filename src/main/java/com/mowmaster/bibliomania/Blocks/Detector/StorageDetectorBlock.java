@@ -30,14 +30,22 @@ import java.util.EnumMap;
 import java.util.Map;
 
 // The Storage Detector: a library member (touching the library, or linked with the Librarian's Quill) that watches
-// for items running out. Each of its six faces works on its own:
-// - right-click a face with an item: that face watches for it (the item is drawn in the face's window)
-// - while the library holds none of it, the face lights up and gives a redstone signal of 15 out of that face
+// how much of an item its library holds. Each of its six faces works on its own:
+// - right-click a face with an item: that face watches for it (the item is drawn in the face's window), counting 1
+// - right-click it again with that item: the count goes up by 1 (sneaking: 10); left-click: down by 1 (sneaking: 10),
+//   to 0 at least (StorageDetectorEvents: left-clicks, and sneaking right-clicks with an item, are events). A
+//   pickaxe in hand mines it instead.
+// - while fewer than the count are stored, the face lights up and gives a redstone signal of 15 out of that face; the
+//   Redstone Controller switches the face to "while more than the count" or to a pulse every interval (RedstoneMode)
 // - sneak + right-click a face with an empty hand: the item is taken off (back to the plain texture)
-// The Librarian's Seal locks its faces. The faces' looks are blockstate properties (DetectorFace), so the
-// blockstate file picks a texture per face (a multipart: one single-faced model per face, turned to that side).
+// The face's count is drawn under its item (StorageDetectorRenderer). The Librarian's Seal locks its faces. The
+// faces' looks are blockstate properties (DetectorFace), so the blockstate file picks a texture per face (a
+// multipart: one single-faced model per face, turned to that side).
 public class StorageDetectorBlock extends Block implements EntityBlock
 {
+    // A sneaking click changes a count by this much
+    private static final int STEP = 10;
+
     // One property per face, named after the side ("north": none/off/on)
     public static final Map<Direction, EnumProperty<DetectorFace>> FACES = new EnumMap<>(Direction.class);
     static
@@ -79,6 +87,7 @@ public class StorageDetectorBlock extends Block implements EntityBlock
 
     // ---- Setting and clearing faces ----
 
+    // An item on a face: watched from now on (count 1), or, if it's the one already watched, one more (sneaking: 10)
     @Override
     protected @NotNull InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                    Player player, InteractionHand hand, BlockHitResult hitResult)
@@ -87,10 +96,35 @@ public class StorageDetectorBlock extends Block implements EntityBlock
         if (detector.isLocked()) return locked(level, player);
         if (!level.isClientSide())
         {
-            detector.setItem(hitResult.getDirection(), stack);
-            level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1f, 1f);
+            Direction face = hitResult.getDirection();
+            // isSameItemSameComponents: the same item with the same data (what the detector counts)
+            if (ItemStack.isSameItemSameComponents(detector.item(face), stack))
+            {
+                detector.adjustCount(face, player.isShiftKeyDown() ? STEP : 1);
+                level.playSound(null, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1f, 1.2f);
+            }
+            else
+            {
+                detector.setItem(face, stack);
+                level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 1f, 1f);
+            }
+            player.sendOverlayMessage(detector.describe(face));
         }
         return InteractionResult.SUCCESS;
+    }
+
+    // Left-click a face (StorageDetectorEvents): one fewer (sneaking: 10). Server only.
+    public static void leftClick(ServerLevel level, BlockPos pos, Player player, Direction face)
+    {
+        if (!(level.getBlockEntity(pos) instanceof StorageDetectorBlockEntity detector) || detector.item(face).isEmpty()) return;
+        if (detector.isLocked())
+        {
+            locked(level, player);
+            return;
+        }
+        detector.adjustCount(face, player.isShiftKeyDown() ? -STEP : -1);
+        level.playSound(null, pos, SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1f, 0.8f);
+        player.sendOverlayMessage(detector.describe(face));
     }
 
     // Sneak + empty hand: the clicked face's item comes off

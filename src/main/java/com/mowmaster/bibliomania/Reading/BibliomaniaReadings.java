@@ -1,5 +1,8 @@
 package com.mowmaster.bibliomania.Reading;
 
+import net.minecraft.core.Direction;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneControllable;
+import com.mowmaster.bibliomania.Blocks.Detector.StorageDetectorBlockEntity;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlock;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
@@ -81,6 +84,11 @@ public final class BibliomaniaReadings
             return ReadingPaper.fromServer(List.of(state.getBlock().getName()));
         }
         if (blockEntity instanceof StorageDepositBlockEntity) return ReadingPaper.of(readDeposit(state));
+        // A Storage Detector: the face looked at (its item, count and redstone mode)
+        if (blockEntity instanceof StorageDetectorBlockEntity detector)
+        {
+            return ReadingPaper.of(List.of(state.getBlock().getName(), detector.describe(context.hit().getDirection())));
+        }
         if (blockEntity instanceof ReadingLecternBlockEntity lectern) return ReadingPaper.of(readLectern(state, lectern, level, player));
         if (blockEntity instanceof BookcaseBlockEntity shelf && state.getBlock() instanceof BookcaseBlock bookcase)
         {
@@ -143,6 +151,8 @@ public final class BibliomaniaReadings
     {
         List<Component> lines = new ArrayList<>();
         lines.add(state.getBlock().getName());
+        // When it works (its redstone mode: on a signal, or every interval while unpowered / powered)
+        if (holder instanceof RedstoneControllable modal) lines.add(modal.describeRedstone(Direction.UP));
         RequestPattern pattern = holder.pattern();
         if (!holder.inUse().isEmpty())
         {

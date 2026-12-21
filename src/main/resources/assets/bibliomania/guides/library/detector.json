@@ -103,6 +103,63 @@
     {
       "type": "text",
       "text": {
+        "translate": "guide.bibliomania.library.detector.4"
+      },
+      "ticks": 130,
+      "point": [
+        2.5,
+        1.5,
+        4
+      ]
+    },
+    {
+      "type": "click",
+      "point": [
+        2.5,
+        1.5,
+        4
+      ],
+      "button": "right",
+      "ticks": 40,
+      "item": "minecraft:bread"
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "click",
+      "point": [
+        2.5,
+        1.5,
+        4
+      ],
+      "button": "right",
+      "sneak": true,
+      "ticks": 40,
+      "item": "minecraft:bread"
+    },
+    {
+      "type": "idle",
+      "ticks": 20
+    },
+    {
+      "type": "click",
+      "point": [
+        2.5,
+        1.5,
+        4
+      ],
+      "button": "left",
+      "ticks": 40
+    },
+    {
+      "type": "idle",
+      "ticks": 30
+    },
+    {
+      "type": "text",
+      "text": {
         "translate": "guide.bibliomania.library.detector.3"
       },
       "ticks": 100,

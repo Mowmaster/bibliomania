@@ -1,5 +1,8 @@
 package com.mowmaster.bibliomania.Blocks.Requestor;
 
+import net.minecraft.network.chat.Component;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneMode;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneControllable;
 import com.mowmaster.mowlib.transport.ItemTransportStorage;
 import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -41,10 +44,13 @@ import org.jetbrains.annotations.Nullable;
 // some use it: a bottle filled from a beehive, out of a stack, puts the honey bottle into it (insertItem). Those extra
 // items are stored in the library straight after. Hoppers can neither put anything in nor take anything out
 // (canPlaceItem / canTakeItem), and it never opens the Dispenser's screen.
-public class StorageDispenserBlockEntity extends DispenserBlockEntity implements LibraryMember, PatternHolder
+public class StorageDispenserBlockEntity extends DispenserBlockEntity implements LibraryMember, PatternHolder, RedstoneControllable
 {
     private final RequestPattern pattern = new RequestPattern(1, 1, this::sync);
     private final LibraryLink libraryLink = new LibraryLink(this::sync);
+    // How it uses redstone (the Redstone Controller): on a signal, or every interval while unpowered / powered
+    // (PatternDispenserBlock does the work)
+    private RedstoneMode redstoneMode = RedstoneMode.DEFAULT;
 
     public StorageDispenserBlockEntity(BlockPos pos, BlockState state)
     {
@@ -213,6 +219,23 @@ public class StorageDispenserBlockEntity extends DispenserBlockEntity implements
         super.preRemoveSideEffects(pos, state);
     }
 
+    // ---- Redstone mode (the Redstone Controller; one for the whole block) ----
+
+    @Override public RedstoneMode redstoneMode(Direction face) { return redstoneMode; }
+
+    @Override
+    public void setRedstoneMode(Direction face, RedstoneMode mode)
+    {
+        redstoneMode = mode;
+        sync();
+    }
+
+    @Override
+    public Component describeRedstone(Direction face)
+    {
+        return redstoneMode.describe("requestor");
+    }
+
     // ---- Library (LibraryMember) ----
 
     @Override public @Nullable BlockPos getLibrary() { return libraryLink.library(); }
@@ -242,6 +265,7 @@ public class StorageDispenserBlockEntity extends DispenserBlockEntity implements
         super.saveAdditional(output);
         pattern.save(output);
         libraryLink.save(output);
+        output.putInt("redstone_mode", redstoneMode.ordinal());
     }
 
     @Override
@@ -250,6 +274,7 @@ public class StorageDispenserBlockEntity extends DispenserBlockEntity implements
         super.loadAdditional(input);
         pattern.load(input);
         libraryLink.load(input);
+        redstoneMode = RedstoneMode.byIndex(input.getIntOr("redstone_mode", 0));
     }
 
     @Override

@@ -21,6 +21,9 @@ public final class AtlasClientCache
     // AtlasLayers.SURFACE, or an underground slice
     public static int layer = AtlasLayers.SURFACE;
     public static final Map<Long, byte[]> TILES = new HashMap<>();
+    // Goes up by one every time the tiles (or the layer) change, so the HUD map's texture knows when to redraw
+    // (ClientSide/AtlasMapTexture); never read as a count of anything
+    public static int version;
 
     // Starts over for another Atlas or dimension
     public static void reset(@Nullable UUID newAtlas, @Nullable ResourceKey<Level> newDimension)
@@ -29,6 +32,7 @@ public final class AtlasClientCache
         dimension = newDimension;
         layer = AtlasLayers.SURFACE;
         TILES.clear();
+        version++;
     }
 
     public static void receive(AtlasPayloads.Tiles tiles)
@@ -41,6 +45,7 @@ public final class AtlasClientCache
         }
         else if (tiles.layer() != layer) return;
         for (AtlasPayloads.Tile tile : tiles.tiles()) TILES.put(tile.chunk(), tile.colors());
+        version++;
     }
 
     // The packed colour at a block column, or 0 (not explored)

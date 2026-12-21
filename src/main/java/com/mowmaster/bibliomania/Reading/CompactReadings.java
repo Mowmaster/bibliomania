@@ -1,5 +1,9 @@
 package com.mowmaster.bibliomania.Reading;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Direction;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneMode;
+import com.mowmaster.bibliomania.Blocks.Detector.StorageDetectorBlockEntity;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.bibliomania.Blocks.BarterBook.BarterContents;
 import com.mowmaster.bibliomania.Blocks.Book.PickupableBook;
@@ -87,6 +91,17 @@ public final class CompactReadings
         {
             float used = shelf.fullness();
             return used < 0 ? null : label(state, List.of(ReadingLabel.Row.text(hud("shelf_used", Math.round(used * 100)))));
+        }
+        // A Storage Detector: the face looked at, "Iron Ingot <5" (">5": while more than 5; gold: it pulses)
+        if (context.blockEntity() instanceof StorageDetectorBlockEntity detector)
+        {
+            Direction face = context.hit().getDirection();
+            ItemStack watched = detector.item(face);
+            if (watched.isEmpty()) return null;
+            RedstoneMode mode = detector.redstoneMode(face);
+            MutableComponent count = Component.literal((mode == RedstoneMode.TOGGLED ? ">" : "<") + detector.count(face));
+            if (mode == RedstoneMode.PULSED) count.withStyle(ChatFormatting.GOLD);
+            return label(state, List.of(ReadingLabel.Row.item(watched, hud("compact_detector", watched.getHoverName(), count))));
         }
         if (context.blockEntity() instanceof LibraryControllerBlockEntity controller)
         {

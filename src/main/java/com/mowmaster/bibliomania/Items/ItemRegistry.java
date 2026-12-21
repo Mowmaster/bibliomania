@@ -58,6 +58,10 @@ public class ItemRegistry {
     public static final DeferredItem<BoneFolderItem> BONE_FOLDER = CBITEMS.registerItem("bone_folder",
             properties -> new BoneFolderItem(properties.stacksTo(1)));
 
+    // The Redstone Controller switches how the library's redstone blocks use redstone (RedstoneControllerItem)
+    public static final DeferredItem<RedstoneControllerItem> REDSTONE_CONTROLLER = CBITEMS.registerItem("redstone_controller",
+            properties -> new RedstoneControllerItem(properties.stacksTo(1)));
+
     // The Priority Scroll sets which shelves and books a library fills first (PriorityScrollItem)
     public static final DeferredItem<PriorityScrollItem> PRIORITY_SCROLL = CBITEMS.registerItem("priority_scroll",
             properties -> new PriorityScrollItem(properties.stacksTo(1)));
@@ -85,7 +89,7 @@ public class ItemRegistry {
             KNIFEPART_BLADE_STONE, KNIFEPART_HANDLE_OAK, KNIFE_STONE,
             FIBERS_GRASS, THREAD_TWISTED_GRASS, WEAVE_GRASS,
             FIBERS_WOOL, THREAD_TWISTED_WOOL, WEAVE_WOOL,
-            BOOKBLOCK_STARTER, READING_GLASSES, LIBRARY_QUILL, LIBRARY_SEAL, BONE_FOLDER, PRIORITY_SCROLL, ATLAS,
+            BOOKBLOCK_STARTER, READING_GLASSES, LIBRARY_QUILL, LIBRARY_SEAL, BONE_FOLDER, PRIORITY_SCROLL, REDSTONE_CONTROLLER, ATLAS,
             ATLAS_UNLOCK_UNDERGROUND, ATLAS_UNLOCK_NETHER, ATLAS_UNLOCK_END);
 
     public static void register(IEventBus eventBus)

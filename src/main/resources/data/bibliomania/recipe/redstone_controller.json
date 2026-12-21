@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "#bibliomania:knives",
+    "minecraft:redstone_torch"
+  ],
+  "result": {
+    "id": "bibliomania:redstone_controller"
+  }
+}

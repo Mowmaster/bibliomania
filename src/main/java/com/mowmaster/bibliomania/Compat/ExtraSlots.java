@@ -15,8 +15,10 @@ public final class ExtraSlots
 {
     private ExtraSlots() {}
 
-    // One filled slot: the slot type ("head", "charm"...), its index within that type, and the item (the live stack)
-    public record SlotItem(String slot, int index, ItemStack stack) {}
+    // One filled slot: the slot type ("head", "charm"...), its index within that type, the item (the live stack), and
+    // whether the slot is shown (Curios' eye button on each slot; false: the player switched it to hidden). Hidden only
+    // changes what's drawn (a worn Atlas's map: ClientSide/AtlasHud), never what the item does.
+    public record SlotItem(String slot, int index, ItemStack stack, boolean visible) {}
 
     public interface Provider
     {

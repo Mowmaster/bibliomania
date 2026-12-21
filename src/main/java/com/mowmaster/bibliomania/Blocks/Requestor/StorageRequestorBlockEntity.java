@@ -1,5 +1,8 @@
 package com.mowmaster.bibliomania.Blocks.Requestor;
 
+import net.minecraft.network.chat.Component;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneMode;
+import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneControllable;
 import com.mowmaster.mowlib.blockentity.CBSyncedBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryControllerBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryDeposit;
@@ -39,7 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 // A Patterned Storage Requestor: its 9-slot pattern, its library link and lock. It holds no items.
-public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements LibraryMember, PatternHolder, IPageHolder
+public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements LibraryMember, PatternHolder, IPageHolder, RedstoneControllable
 {
     public static final int SLOTS = 9;
     // The page keys change a count by this much, sneaking by SNEAK_STEP
@@ -47,6 +50,9 @@ public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements 
 
     private final RequestPattern pattern = new RequestPattern(SLOTS, RequestPattern.MAX_COUNT, this::sync);
     private final LibraryLink libraryLink = new LibraryLink(this::sync);
+    // How it uses redstone (the Redstone Controller): on a signal, or every interval while unpowered / powered
+    // (PatternDispenserBlock does the work)
+    private RedstoneMode redstoneMode = RedstoneMode.DEFAULT;
 
     public StorageRequestorBlockEntity(BlockPos pos, BlockState state)
     {
@@ -155,6 +161,23 @@ public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements 
     @Override public int getPage() { return 0; }
     @Override public void setPage(int page) {}
 
+    // ---- Redstone mode (the Redstone Controller; one for the whole block) ----
+
+    @Override public RedstoneMode redstoneMode(Direction face) { return redstoneMode; }
+
+    @Override
+    public void setRedstoneMode(Direction face, RedstoneMode mode)
+    {
+        redstoneMode = mode;
+        sync();
+    }
+
+    @Override
+    public Component describeRedstone(Direction face)
+    {
+        return redstoneMode.describe("requestor");
+    }
+
     // ---- Library (LibraryMember) ----
 
     @Override public @Nullable BlockPos getLibrary() { return libraryLink.library(); }
@@ -170,6 +193,7 @@ public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements 
         super.saveAdditional(output);
         pattern.save(output);
         libraryLink.save(output);
+        output.putInt("redstone_mode", redstoneMode.ordinal());
     }
 
     @Override
@@ -178,6 +202,7 @@ public class StorageRequestorBlockEntity extends CBSyncedBlockEntity implements 
         super.loadAdditional(input);
         pattern.load(input);
         libraryLink.load(input);
+        redstoneMode = RedstoneMode.byIndex(input.getIntOr("redstone_mode", 0));
     }
 
 }

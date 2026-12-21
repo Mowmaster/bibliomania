@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Compat.Curios;
 
+import net.minecraft.core.NonNullList;
 import com.mowmaster.bibliomania.Compat.ExtraSlots;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -40,10 +41,13 @@ public final class CuriosSlots implements ExtraSlots.Provider
         for (Map.Entry<String, ICurioStacksHandler> type : inventory.get().getCurios().entrySet())
         {
             IDynamicStackHandler stacks = type.getValue().getStacks();
+            // getRenders: each slot's eye toggle (true: shown). Curios sends its changes to the player's own client too.
+            NonNullList<Boolean> renders = type.getValue().getRenders();
             for (int i = 0; i < stacks.getSlots(); i++)
             {
                 ItemStack stack = stacks.getStackInSlot(i);
-                if (!stack.isEmpty()) items.add(new ExtraSlots.SlotItem(type.getKey(), i, stack));
+                boolean visible = i >= renders.size() || renders.get(i);
+                if (!stack.isEmpty()) items.add(new ExtraSlots.SlotItem(type.getKey(), i, stack, visible));
             }
         }
         return items;
