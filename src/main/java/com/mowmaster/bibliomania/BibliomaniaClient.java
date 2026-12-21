@@ -1,5 +1,7 @@
 package com.mowmaster.bibliomania;
 
+import com.mowmaster.bibliomania.Compat.Curios.CuriosClient;
+import net.neoforged.fml.ModList;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageDispenserBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageRequestorBlockEntity;
 import com.mowmaster.bibliomania.ClientSide.RequestorRenderer;
@@ -57,6 +59,9 @@ public class BibliomaniaClient {
         AtlasItem.setMapOpener(atlas -> Minecraft.getInstance().gui.setScreen(new AtlasScreen(atlas)));
         // The activation key eats from a held Breakfast Club
         BreakfastKeyEating.register();
+        // Curios (optional): the Reading Glasses drawn on the head from its slots. ModList.isLoaded checks the mod id
+        // before any Curios class is loaded.
+        if (ModList.get().isLoaded("curios")) CuriosClient.install();
     }
 
     // MowLib registers the tint sources (for every IColorableBlock), the page tooltip, the paged_fullness item

@@ -80,9 +80,11 @@ public class Bibliomania {
         // Curios (optional): its slots count as worn for the Atlas, the Reading Glasses and the Book of Death.
         // ModList.isLoaded checks the mod id before any Curios class is loaded (see Compat/Curios/CuriosSlots).
         if (ModList.get().isLoaded("curios")) CuriosSlots.install();
-        // Reading Glasses (or a Reading Goggles helmet) worn in an extra slot let the player read too. MowLib checks
-        // these conditions on both sides; without Curios the list is always empty.
-        ReadingSight.addCondition(player -> ExtraSlots.stacks(player).stream().anyMatch(ReadingSight::grantsReading));
+        // Reading Glasses (or a Reading Goggles helmet) worn in an extra slot let the player read too, unless that slot
+        // is switched to hidden (Curios' eye button: no reading HUD then, and the glasses aren't drawn either). MowLib
+        // checks these conditions on both sides; without Curios the list is always empty.
+        ReadingSight.addCondition(player -> ExtraSlots.items(player).stream()
+                .anyMatch(item -> item.visible() && ReadingSight.grantsReading(item.stack())));
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         // Gameplay settings (Bestiary timers), per world and sent to players: see ServerConfig.

@@ -72,7 +72,10 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   are data: `data/bibliomania/curios/entities/bibliomania.json` (head + charm for players),
   `data/curios/tags/item/head.json` (Reading Glasses) and `charm.json` (Atlas). An Atlas in a charm slot is the
   carried one and shows the HUD (unless its slot is toggled hidden: `SlotItem#visible` from Curios' `getRenders()`);
-  glasses in a head slot count for MowLib's `ReadingSight` (`addCondition`).
+  glasses in a head slot count for MowLib's `ReadingSight` (`addCondition`, only while the slot is shown: hidden, no
+  reading HUD) and are drawn on the head (`Compat/Curios/ReadingGlassesCurioRenderer`: Curios' `HumanoidRender` with
+  vanilla's helmet mesh `ModelLayers.PLAYER_ARMOR.head()` and the equipment texture; registered by `CuriosClient`
+  from client setup behind `ModList.isLoaded`). Curios itself skips a hidden slot's item when drawing.
 - **Crafting chain**: knife parts by knapping (flint in both hands on stone / a log: MowLib Dual Handed recipes in
   `data/bibliomania/mowlib/dual_handed_recipe/`) -> `knife_stone`
   (MowLib `CraftingToolItem`, loses 1 durability per craft) -> fibers (grass: 20% from `#bibliomania:grass_fiber_plants`
