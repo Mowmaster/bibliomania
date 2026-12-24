@@ -7,21 +7,24 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
+import net.minecraft.core.dispenser.EquipmentDispenseItemBehavior;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.ProjectileItem;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.LevelEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
-import net.neoforged.neoforge.registries.datamaps.DataMapsUpdatedEvent;
-import net.minecraft.core.registries.Registries;
+import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.List;
@@ -30,33 +33,31 @@ import java.util.Set;
 // Gives dispensers the book jobs (BookToolUse): every sword, axe, hoe and shears (by their tags), and every empty
 // container a mob can be milked into (MobBookMilking's data map: buckets, bowls...), get a dispenser behaviour that
 // first looks for a Bestiary, Book of Essence or Farmer's Almanac in front, and otherwise does just what the item did
-// before (its own behaviour: a bucket picks up fluid, shears shear a sheep; or, with none, being thrown out). The
-// Storage Dispenser asks the same registry (DispenserBlock#getDispenseMethod), so it gets the jobs too.
-// Done when a world's data has loaded (TagsUpdatedEvent.ServerDataLoad: tags and item components are only there from
-// then on; DataMapsUpdatedEvent for the milkings data map), again on /reload for anything newly tagged; an item already
-// wrapped isn't wrapped twice. (Not in common setup: item components aren't bound yet then, and asking throws.)
-// Items whose old behaviour depends on what they are (worn items, spawn eggs, projectiles) are left alone. Another mod
-// registering a behaviour for one of these items afterwards replaces ours for that item.
+// before (its own behaviour: a bucket picks up fluid, shears shear a sheep; with none, what vanilla does then: put a
+// worn item on whoever's in front, throw anything else out). The Storage Dispenser asks the same registry
+// (DispenserBlock#getDispenseMethod), so it gets the jobs too.
+// Done on DefaultDataComponentsBoundEvent: a world's data loads in steps (tags, then NeoForge's data maps, then each
+// item's default components), and this event comes after the last, so everything can be asked about. It comes again on
+// /reload (for anything newly tagged); an item already wrapped isn't wrapped twice. Not any earlier: asking an item
+// for its components (or making an ItemStack of it) before they're bound throws "Components not bound yet".
+// Left alone: items vanilla picks a behaviour for by kind (spawn eggs; 26.3's sulfur cubes swallowing blocks). Another
+// mod registering a behaviour for one of these items afterwards replaces ours for that item.
 @EventBusSubscriber(modid = BibliomaniaReferences.MODID)
 public final class BookToolDispensing
 {
     private BookToolDispensing() {}
 
-    @SubscribeEvent
-    public static void onServerDataLoad(TagsUpdatedEvent.ServerDataLoad event)
-    {
-        wrapAll();
-    }
+    // What vanilla does with an item nothing is registered for (and not worn): throw it out
+    private static final DispenseItemBehavior THROW = new DefaultDispenseItemBehavior();
+    // 26.3: blocks a sulfur cube swallows, dispensed into one. By id, so it compiles on 26.1 too (no such tag there:
+    // nothing is in it)
+    private static final TagKey<Item> SULFUR_CUBE_SWALLOWABLE = TagKey.create(Registries.ITEM, Identifier.withDefaultNamespace("sulfur_cube_swallowable"));
 
-    // Data maps may finish loading after the tags: the milking containers are looked at again then (server side)
     @SubscribeEvent
-    public static void onDataMapsUpdated(DataMapsUpdatedEvent event)
+    public static void onComponentsBound(DefaultDataComponentsBoundEvent event)
     {
-        if (event.getCause() == DataMapsUpdatedEvent.UpdateCause.SERVER_RELOAD) event.ifRegistry(Registries.ENTITY_TYPE, registry -> wrapAll());
-    }
-
-    private static void wrapAll()
-    {
+        // SERVER_DATA_LOAD: a world (or /reload) on the server side; the other cause is a client getting a server's data
+        if (event.getUpdateCause() != DefaultDataComponentsBoundEvent.UpdateCause.SERVER_DATA_LOAD) return;
         Set<Item> containers = milkingContainers();
         for (Item item : BuiltInRegistries.ITEM)
         {
@@ -64,8 +65,8 @@ public final class BookToolDispensing
             // DISPENSER_REGISTRY: the item -> behaviour map behind registerBehavior (an IdentityHashMap: null if none)
             DispenseItemBehavior before = DispenserBlock.DISPENSER_REGISTRY.get(item);
             if (before instanceof Behaviour) continue;
-            if (before == null && !thrownByDefault(item)) continue;
-            DispenserBlock.registerBehavior(item, new Behaviour(before != null ? before : new DefaultDispenseItemBehavior()));
+            if (before == null && pickedByKind(item)) continue;
+            DispenserBlock.registerBehavior(item, new Behaviour(before));
         }
     }
 
@@ -90,25 +91,32 @@ public final class BookToolDispensing
         return containers;
     }
 
-    // With no behaviour registered, a dispenser throws an item out, unless it's worn (put on), a spawn egg or a
-    // projectile (shot): those keep their own behaviour, which can't be wrapped
-    private static boolean thrownByDefault(Item item)
+    // Items with no behaviour registered that vanilla's dispenser still treats specially (DispenserBlock's private
+    // getDefaultDispenseMethod): spawn eggs hatch, sulfur cubes swallow. Left to vanilla.
+    private static boolean pickedByKind(Item item)
     {
-        ItemStack stack = new ItemStack(item);
-        return !stack.has(DataComponents.EQUIPPABLE) && !stack.has(DataComponents.ENTITY_DATA) && !(item instanceof ProjectileItem);
+        return item instanceof SpawnEggItem || BuiltInRegistries.ITEM.wrapAsHolder(item).is(SULFUR_CUBE_SWALLOWABLE);
     }
 
-    // A record: before is the behaviour the item had (what it does when there's no book in front)
-    private record Behaviour(DispenseItemBehavior before) implements DispenseItemBehavior
+    // A record: before is the behaviour the item had registered, or null if none (what it does with no book in front)
+    private record Behaviour(@Nullable DispenseItemBehavior before) implements DispenseItemBehavior
     {
         @Override
         public ItemStack dispense(BlockSource source, ItemStack stack)
         {
             BookToolUse.Result result = BookToolUse.use(source, stack);
-            if (result == null) return before.dispense(source, stack);
+            if (result == null) return fallback(stack).dispense(source, stack);
             // The dispenser's own click: the working one, or the failing one
             source.level().levelEvent(result.worked() ? LevelEvent.SOUND_DISPENSER_DISPENSE : LevelEvent.SOUND_DISPENSER_FAIL, source.pos(), 0);
             return result.left();
+        }
+
+        // As vanilla: the registered behaviour, else worn items go on whoever's in front, and the rest are thrown
+        // (asked per stack at dispense time, when components are long bound)
+        private DispenseItemBehavior fallback(ItemStack stack)
+        {
+            if (before != null) return before;
+            return stack.has(DataComponents.EQUIPPABLE) ? EquipmentDispenseItemBehavior.INSTANCE : THROW;
         }
     }
 }

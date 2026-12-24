@@ -136,8 +136,9 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   hoe harvests a crop, axe/shears a tree. Outputs go to the lectern's library or the Storage Dispenser's (a vanilla
   Dispenser at a placed book: its own slots), all or nothing, else nothing happens; XP to the library's experience
   books, the rest as orbs. Wear as for players. `BookToolDispensing` wraps `DispenserBlock.DISPENSER_REGISTRY` entries
-  of swords/axes/hoes/shears (tags) and milking containers on `TagsUpdatedEvent.ServerDataLoad` /
-  `DataMapsUpdatedEvent` (idempotent), falling back to the item's old behaviour when no such book is in front.
+  of swords/axes/hoes/shears (tags) and milking containers on `DefaultDataComponentsBoundEvent` (`SERVER_DATA_LOAD`:
+  world load and /reload; idempotent), falling back to the item's old behaviour when no such book is in front (none
+  registered: as vanilla, equip if the stack is worn, else throw; spawn eggs and sulfur-cube blocks aren't wrapped).
   Card Catalog drawers count the library's stock in their 2-second check (`CardCatalogBlockEntity#stock`, synced): the
   hovered drawer's label shows it. A Reading Lectern showing items: empty-hand right-click says the item and stock
   over the hotbar (`LecternActions.tellStock`).
@@ -247,9 +248,16 @@ Set up the same way as MowLib.
 - Config types are `LOCAL` / `SYNCED` on 26.3 (`COMMON` / `SERVER` on 26.1). `EntityType#is(tag)` and `EntityType.byString` are gone: use
     `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag)` and `.getOptional(Identifier)`.
 - Entities not added to a level have no ID; call `setId(-1)` (like spawner display mobs) before rendering or `die()`.
-- Item default components (`Item#components`, `new ItemStack(item)` reads) aren't bound until a world's data loads:
-  never in mod construction or common setup ("Components not bound yet"). Use `TagsUpdatedEvent.ServerDataLoad`
-  (tags are there then too).
+- A world's data loads in steps (`ReloadableServerResources#updateComponentsAndStaticRegistryTags`, on world load and
+  /reload): tags, then `TagsUpdatedEvent` (NeoForge applies data maps in it: `DataMapsUpdatedEvent`), then every
+  item's default components, then `DefaultDataComponentsBoundEvent`. Asking an item for its components before that
+  (`Item#components`, or `new ItemStack(item)`, which reads them) throws "Components not bound yet" and stops the
+  world from loading: not in mod construction, common setup or `TagsUpdatedEvent`. Code that needs tags, data maps
+  and components when a world loads: `DefaultDataComponentsBoundEvent`, cause `SERVER_DATA_LOAD`.
+- Every texture in an atlased folder (`textures/block/`, `item/`, `particle/`, `gui/sprites/`... the list is
+  `assets/minecraft/atlases/*.json`) is stitched into that atlas whether anything uses it or not, and one whose sides
+  aren't multiples of 16 turns the block atlas's mipmapping down for every block ("limits mip level" in the log).
+  Textures a renderer draws whole (`RenderTypes.entityTranslucent(path)`) go under `textures/entity/<name>/`.
 - GUI: every `fill`/`blit`/`text`/`item` call is its own element, and adding one checks it against the others
   (`GuiRenderState`), so thousands per frame cost O(n^2). Draw many pixels as one texture (`DynamicTexture` +
   `NativeImage#setPixel`, which takes ARGB; `TextureManager#register` / `release`; `blit(RenderPipelines.GUI_TEXTURED,
@@ -274,5 +282,12 @@ Set up the same way as MowLib.
   `src/main/java`, then this mod's, with `javac --release 25`. For 26.1.2, first turn both source trees into their
   26.1.2 form (pick the `//?` branches, undo the `replacements.string` renames, leave out MowLib's datagen). Say
   what was checked this way and what only runs in game; I still build and paste errors.
+- A world can be loaded for real here too, for both versions: a NeoForge dedicated server (installer
+  `--install-server`), with MowLib and this mod packed into jars the way the build does (the compiled classes,
+  `src/main/resources`, `src/generated/resources`, `versions/<v>/resources`, and `src/main/templates`' mods.toml with
+  its `${...}` filled in from the root and `versions/<v>` gradle.properties). Start a fresh flat world, run `/reload`
+  and console commands (`setblock` dispensers and books with block entity data, power them, `data get` the results),
+  stop, and read the log for errors. That catches crashes while a world loads and tests server-side behaviour;
+  rendering, screens and HUDs still only run in game.
 - For simple model fixes (a missing `tintindex`, `#`, texture key), just tell me the line to change; only send a model
   file when the geometry changes.

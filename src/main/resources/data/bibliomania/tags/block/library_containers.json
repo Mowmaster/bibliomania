@@ -6,8 +6,8 @@
     "#minecraft:shulker_boxes",
     { "id": "#c:chests/wooden", "required": false },
     { "id": "#c:barrels/wooden", "required": false },
-    "storageslabs:slab_single",
-    "storageslabs:slab_grid",
-    "storageslabs:slab_compacting"
+    { "id": "storageslabs:slab_single", "required": false },
+    { "id": "storageslabs:slab_grid", "required": false },
+    { "id": "storageslabs:slab_compacting", "required": false }
   ]
 }

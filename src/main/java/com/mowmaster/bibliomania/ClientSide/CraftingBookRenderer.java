@@ -40,8 +40,10 @@ public class CraftingBookRenderer implements BlockEntityRenderer<CraftingBookBlo
     private static final float RESULT_ITEM = 5.5f;
     private static final float TEXT_HEIGHT = 1.2f;
     // The slot frames under the items: an inventory slot's look, the grid's cells square, the result's slot bigger
-    private static final Identifier SLOT = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "textures/block/book/crafting_slot.png");
-    private static final Identifier OUTPUT_SLOT = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "textures/block/book/crafting_output_slot.png");
+    // Drawn whole by this renderer, so they live outside textures/block/: everything there is stitched into the block
+    // atlas, and these sizes (18 and 26, not multiples of 16) would turn mipmapping down for every block in the game
+    private static final Identifier SLOT = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "textures/entity/crafting_book/crafting_slot.png");
+    private static final Identifier OUTPUT_SLOT = Identifier.fromNamespaceAndPath(BibliomaniaReferences.MODID, "textures/entity/crafting_book/crafting_output_slot.png");
     private static final float CELL_SLOT = 2.5f;
     private static final float OUTPUT_SLOT_SIZE = 6.5f;
 
