@@ -73,11 +73,21 @@ public final class CompactReadings
     private static @Nullable ReadingLabel catalog(ReadingContext context)
     {
         if (!(context.blockEntity() instanceof CardCatalogBlockEntity catalog) || !(context.state().getBlock() instanceof CardCatalogBlock block)) return null;
-        DrawerEntry entry = catalog.drawer(block.drawerAt(context.state(), context.hit()));
+        int drawer = block.drawerAt(context.state(), context.hit());
+        DrawerEntry entry = catalog.drawer(drawer);
         List<ReadingLabel.Row> rows = new ArrayList<>();
         if (entry != null && !entry.icon().isEmpty())
         {
             rows.add(ReadingLabel.Row.item(entry.icon().copyWithCount(1), entry.title().orElse(entry.icon().getHoverName())));
+            // How much the library holds (counted by the catalog every 2 seconds): "In the library: 1,234" (a type
+            // drawer in its own unit, "2,000 mB")
+            long stock = catalog.stock(drawer);
+            if (stock >= 0)
+            {
+                String amount = entry.kind() == DrawerEntry.Kind.TYPE && entry.transportType() != null
+                        ? entry.transportType().amountText(stock) : String.format("%,d", stock);
+                rows.add(ReadingLabel.Row.text(hud("catalog_stock", amount)));
+            }
         }
         return label(context.state(), rows);
     }

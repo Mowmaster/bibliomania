@@ -257,6 +257,13 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
             if (level instanceof ServerLevel serverLevel) LecternActions.use(serverLevel, player, InteractionHand.MAIN_HAND, ItemStack.EMPTY, lectern);
             return InteractionResult.SUCCESS;
         }
+        // A page of items (or a card catalog item): an empty hand says what it is and how many the library holds, for
+        // players without Reading Glasses
+        if (!player.isShiftKeyDown() && !lectern.getShown().isEmpty())
+        {
+            if (level instanceof ServerLevel serverLevel) LecternActions.tellStock(serverLevel, player, lectern);
+            return InteractionResult.SUCCESS;
+        }
         if (!player.isShiftKeyDown() || !lectern.hasCard() || lectern.isLocked()) return InteractionResult.PASS;
         if (!level.isClientSide())
         {

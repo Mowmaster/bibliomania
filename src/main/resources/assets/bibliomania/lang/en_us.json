@@ -403,5 +403,14 @@
   "guide.bibliomania.library.redstone.1": "The Redstone Controller (a knife and a redstone torch) switches how a library block uses redstone: right-click it",
   "guide.bibliomania.library.redstone.2": "A Storage Detector face: a signal while fewer than its count are stored, while more are, or a pulse every 2 seconds while fewer are",
   "guide.bibliomania.library.redstone.3": "A Requestor or Storage Dispenser: works on a signal, every 2 seconds while unpowered, or every 2 seconds while powered",
-  "guide.bibliomania.library.redstone.4": "Sneak to switch the other way round. The 2 seconds are the server setting [library] redstoneInterval"
+  "guide.bibliomania.library.redstone.4": "Sneak to switch the other way round. The 2 seconds are the server setting [library] redstoneInterval",
+  "hud.bibliomania.catalog_stock": "In the library: %s",
+  "message.bibliomania.lectern.stock": "%1$s: %2$s in the library",
+  "message.bibliomania.lectern.page": "%1$s: %2$s on this page",
+  "message.bibliomania.lectern.page_stock": "%1$s: %2$s on this page, %3$s in the library",
+  "guide.bibliomania.library.dispensing.title": "Dispensers and books",
+  "guide.bibliomania.library.dispensing.1": "A Dispenser or Storage Dispenser facing a Bestiary, Book of Essence or Farmer's Almanac (placed, or open on a Reading Lectern) works it with what it dispenses",
+  "guide.bibliomania.library.dispensing.2": "A sword kills one mob, shears shear, a bucket or bowl milks, a hoe harvests crops and an axe trees",
+  "guide.bibliomania.library.dispensing.3": "What comes out goes into the library (the lectern's, or the Storage Dispenser's). If it can't all go in, nothing happens. A Dispenser at a placed book keeps it in its own slots",
+  "guide.bibliomania.library.dispensing.4": "A Storage Dispenser set to a bucket stores each filled bucket and takes a fresh empty one from the library"
 }

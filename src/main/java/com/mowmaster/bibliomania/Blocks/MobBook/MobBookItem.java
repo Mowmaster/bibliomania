@@ -88,7 +88,7 @@ public class MobBookItem extends BlockItem implements ShelvedBook, IKeyPlaceable
         return contents(stack).settle(level.getGameTime());
     }
 
-    private static void setContents(ItemStack stack, MobBookContents contents)
+    public static void setContents(ItemStack stack, MobBookContents contents)
     {
         stack.set(DataComponentRegistry.MOB_CONTENTS.get(), contents);
     }

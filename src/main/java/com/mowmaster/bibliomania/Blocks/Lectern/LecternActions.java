@@ -1,5 +1,7 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.bibliomania.BibliomaniaReferences;
+import net.minecraft.network.chat.Component;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookCrafting;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingContents;
@@ -179,6 +181,29 @@ public final class LecternActions
     {
         shelf.bookUpdated(slot);
         lectern.refresh(level, true);
+    }
+
+    // ---- An empty hand on a page of items ----
+
+    // Over the hotbar: "Iron Ingot: 1,234 in the library" (a card catalog item), or "Cobblestone: 24 on this page,
+    // 1,234 in the library" (a book's page; without a library just the page)
+    public static void tellStock(ServerLevel level, Player player, ReadingLecternBlockEntity lectern)
+    {
+        // Counted again now (it's otherwise refreshed every few seconds)
+        lectern.refresh(level, false);
+        ItemStack shown = lectern.getShown();
+        if (shown.isEmpty()) return;
+        String key = "message." + BibliomaniaReferences.MODID + ".lectern.";
+        if (lectern.getShownBookPage() == ReadingLecternBlockEntity.WHOLE_LIBRARY)
+        {
+            player.sendOverlayMessage(Component.translatable(key + "stock", shown.getHoverName(), String.format("%,d", lectern.getShownAmount())));
+            return;
+        }
+        LibraryControllerBlockEntity library = lectern.library(level, lectern.getBlockPos());
+        String onPage = String.format("%,d", lectern.getShownAmount());
+        if (library == null) player.sendOverlayMessage(Component.translatable(key + "page", shown.getHoverName(), onPage));
+        else player.sendOverlayMessage(Component.translatable(key + "page_stock", shown.getHoverName(), onPage,
+                String.format("%,d", library.countMatching(shown, true))));
     }
 
     // ---- Crafting Book ----

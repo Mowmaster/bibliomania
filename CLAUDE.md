@@ -45,13 +45,19 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   via `neoforge:add_table` loot modifiers; the Atlas itself is in cartographers' village chests the same way,
   `loot_modifiers/atlas_village.json`). Zoom and markers (points of interest, banners, lodestones) in
   `bibliomania:atlas`. Right-click at nothing opens the full map (`ClientSide/AtlasScreen`: drag, scroll zoom, marker
-  tooltips; `AtlasPayloads.RequestAll` sends every explored tile). Sits on Bookcases/Chiseled Bookshelves (no
+  tooltips). Its tiles are streamed (`Atlas/AtlasStreams`): `RequestAll(atlas, chunkX, chunkZ)` starts (or re-centres)
+  a per-player stream of the layer's explored chunks sorted nearest first, sent `[atlas] mapTilesPerTick` (default
+  128) per server tick; `StopAll` when the screen closes (also ended on logout, dimension change, Atlas gone). The
+  screen re-requests when moved 8+ chunks or when the layer changes. Its ground is one texture
+  (`ClientSide/AtlasScreenTexture`: a texel per cell, translated/scaled by the pose, clipped with `enableScissor`;
+  repainted when the first cell or zoom changes, and for new tiles at most 5x a second). A same-layer `replace` from
+  the server now adds to the client cache instead of clearing it. Sits on Bookcases/Chiseled Bookshelves (no
   storage), skipped by lecterns.
   - The HUD map's frame, ground, banner flags and lodestone Xs are one 70x70 `DynamicTexture` (`ClientSide/AtlasMapTexture`,
     registered with the TextureManager), painted on the CPU and uploaded only when the player's block, zoom, unlock,
     tiles (`AtlasClientCache.version`), markers or dimension change; one `blit` a frame, then items, banner names, the
     player dot, corner heights and the tracker on top (about 3-8 GUI elements instead of up to ~4,100 single-pixel
-    fills). Released when no map shows, on logout and on resource reload. `AtlasScreen` still fills runs per row.
+    fills). Released when no map shows, on logout and on resource reload.
   - An Atlas worn in a Curios slot follows that slot's eye toggle (`ExtraSlots.SlotItem#visible`): hidden, no HUD (one
     in hand still shows). While the HUD covers the vanilla effect icons (top right by default), they're moved under
     the map and tracker (or to its left without room): `AtlasHud#moveEffects`, a pose push in `RenderGuiLayerEvent.Pre`
@@ -123,6 +129,18 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   DEFAULT = on a signal (vanilla dispenser trigger), TOGGLED = every interval while unpowered, PULSED = every interval
   while powered (`PatternDispenserBlock`: `tick` only acts in DEFAULT, a ticker does the timed modes, powered =
   `TRIGGERED`). Interval: `ServerConfig` `[library] redstoneInterval` (default 40 ticks).
+  Dispensers and books (`Blocks/Dispensing/`): a vanilla Dispenser or Storage Dispenser facing a Bestiary, Book of
+  Essence or Farmer's Almanac (placed, or open whole on a Reading Lectern) works it with what it dispenses
+  (`BookToolUse`, as a `MowLibFakePlayer` holding a copy): sword kills one (`MobBookActions.kill(..., Collected)`
+  collects drops and XP instead of dropping them), shears shear (or shear-kill), a milking container fills one,
+  hoe harvests a crop, axe/shears a tree. Outputs go to the lectern's library or the Storage Dispenser's (a vanilla
+  Dispenser at a placed book: its own slots), all or nothing, else nothing happens; XP to the library's experience
+  books, the rest as orbs. Wear as for players. `BookToolDispensing` wraps `DispenserBlock.DISPENSER_REGISTRY` entries
+  of swords/axes/hoes/shears (tags) and milking containers on `TagsUpdatedEvent.ServerDataLoad` /
+  `DataMapsUpdatedEvent` (idempotent), falling back to the item's old behaviour when no such book is in front.
+  Card Catalog drawers count the library's stock in their 2-second check (`CardCatalogBlockEntity#stock`, synced): the
+  hovered drawer's label shows it. A Reading Lectern showing items: empty-hand right-click says the item and stock
+  over the hotbar (`LecternActions.tellStock`).
   A lectern remembers the book page it shows (`Anchor`, by Bookcase, slot and book page) so pages appearing before it
   (stored items, craft results) don't move it; turning a page clears it. Card Catalog: a Crafting Book's drawer shows
   its result with a crafting table badge.
@@ -229,6 +247,9 @@ Set up the same way as MowLib.
 - Config types are `LOCAL` / `SYNCED` on 26.3 (`COMMON` / `SERVER` on 26.1). `EntityType#is(tag)` and `EntityType.byString` are gone: use
     `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag)` and `.getOptional(Identifier)`.
 - Entities not added to a level have no ID; call `setId(-1)` (like spawner display mobs) before rendering or `die()`.
+- Item default components (`Item#components`, `new ItemStack(item)` reads) aren't bound until a world's data loads:
+  never in mod construction or common setup ("Components not bound yet"). Use `TagsUpdatedEvent.ServerDataLoad`
+  (tags are there then too).
 - GUI: every `fill`/`blit`/`text`/`item` call is its own element, and adding one checks it against the others
   (`GuiRenderState`), so thousands per frame cost O(n^2). Draw many pixels as one texture (`DynamicTexture` +
   `NativeImage#setPixel`, which takes ARGB; `TextureManager#register` / `release`; `blit(RenderPipelines.GUI_TEXTURED,

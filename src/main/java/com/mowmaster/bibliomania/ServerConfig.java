@@ -291,6 +291,11 @@ public final class ServerConfig
             .comment("Give every player an Atlas the first time they join the world. Default true.")
             .define("giveOnFirstJoin", true);
 
+    private static final ModConfigSpec.IntValue ATLAS_MAP_TILES_PER_TICK = BUILDER
+            .comment("How many explored chunks the full Atlas map (right-click an Atlas at nothing) is sent per tick, nearest",
+                    "first, while it's open. Lower is gentler on slow clients and connections; higher fills big maps sooner. Default 128.")
+            .defineInRange("mapTilesPerTick", 128, 1, 4096);
+
     // ---- [death_book] The Book of Death ----
     static
     {
@@ -413,6 +418,7 @@ public final class ServerConfig
 
     public static int atlasExploreRadius()      { return get(ATLAS_EXPLORE_RADIUS); }
     public static boolean atlasOnFirstJoin()    { return get(ATLAS_FIRST_JOIN); }
+    public static int atlasMapTilesPerTick()    { return get(ATLAS_MAP_TILES_PER_TICK); }
     public static boolean deathFreeGrave()      { return get(DEATH_FREE_GRAVE); }
     public static int libraryMaxMembers()       { return get(LIBRARY_MAX_MEMBERS); }
     public static int libraryLinkRange()        { return get(LIBRARY_LINK_RANGE); }

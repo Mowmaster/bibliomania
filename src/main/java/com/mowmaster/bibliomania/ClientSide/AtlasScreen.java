@@ -20,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,9 +34,12 @@ import java.util.UUID;
 // - every marker of this dimension on it (drawn as on the HUD map, a little bigger); hover one for what it is, its
 //   coordinates and how far away it is
 // - the block under the mouse (x, z) and the layer shown, at the bottom
-// It asks the server for every explored tile of the layer when it opens (AtlasPayloads.RequestAll); they're added to
-// the same client cache the HUD map uses (AtlasClientCache), so newly explored ground keeps appearing while it's open.
-// Doesn't pause the game (tiles keep arriving in single player).
+// It asks the server for every explored tile of the layer when it opens (AtlasPayloads.RequestAll): the server sends
+// them a little each tick, nearest the view first (Atlas/AtlasStreams), so what's on screen fills in at once and the
+// rest of the map grows in round it without a freeze. Moved far, it asks again round the new view (what's left is
+// re-sorted); closed, it tells the server to stop (StopAll). The tiles go into the same client cache the HUD map uses
+// (AtlasClientCache), so newly explored ground keeps appearing while it's open. The ground is drawn from one texture
+// (AtlasScreenTexture). Doesn't pause the game (tiles keep arriving in single player).
 public class AtlasScreen extends Screen
 {
     private static final String KEY = "screen." + BibliomaniaReferences.MODID + ".atlas.";
@@ -47,12 +49,13 @@ public class AtlasScreen extends Screen
     private static final int INK = 0xFF3A2A1A;
     // Gaps round the map: the title above it, the coordinates and help under it
     private static final int SIDE = 10, TOP = 22, BOTTOM = 22;
-    // Zoom levels: {GUI pixels per map cell, blocks per map cell}. Cells are at least 2 pixels: every cell is a
-    // rectangle drawn each frame, so smaller cells would mean too many of them.
+    // Zoom levels: {GUI pixels per map cell, blocks per map cell}
     private static final int[][] LEVELS = {{8, 1}, {4, 1}, {2, 1}, {2, 2}, {2, 4}, {2, 8}, {2, 16}};
     // Markers are drawn this much bigger than on the HUD map; the mouse is "on" one within HOVER pixels of it
     private static final float MARKER_SCALE = 1.5f;
     private static final int HOVER = 7;
+    // Moving the view this many chunks from where the tiles were last asked for asks again round the new view
+    private static final int RECENTER = 8;
 
     private final ItemStack opened;
     private final @Nullable UUID id;
@@ -60,6 +63,8 @@ public class AtlasScreen extends Screen
     private double centerX, centerZ;
     private int level;
     private boolean dragging;
+    // Where (chunk) and in which layer the tiles were last asked for
+    private int requestedChunkX, requestedChunkZ, requestedLayer;
 
     public AtlasScreen(ItemStack atlas)
     {
@@ -80,9 +85,39 @@ public class AtlasScreen extends Screen
     protected void init()
     {
         super.init();
-        // Every explored tile of this layer (only once per opening; the screen is rebuilt on resize, which calls init
-        // again: asking twice only sends the same tiles twice)
-        if (id != null) ClientPacketDistributor.sendToServer(new AtlasPayloads.RequestAll(id));
+        // Every explored tile of this layer, nearest the view first (init runs again on a resize: asking again only
+        // re-sorts what's still to come)
+        request();
+    }
+
+    // Asks for the layer's tiles round the view's middle (or re-centres the stream already going)
+    private void request()
+    {
+        if (id == null) return;
+        requestedChunkX = (int) Math.floor(centerX) >> 4;
+        requestedChunkZ = (int) Math.floor(centerZ) >> 4;
+        requestedLayer = AtlasClientCache.layer;
+        ClientPacketDistributor.sendToServer(new AtlasPayloads.RequestAll(id, requestedChunkX, requestedChunkZ));
+    }
+
+    // Each client tick: ask again if the view moved far, or the player's layer changed (the server sent the new layer)
+    @Override
+    public void tick()
+    {
+        super.tick();
+        if (id == null) return;
+        int chunkX = (int) Math.floor(centerX) >> 4, chunkZ = (int) Math.floor(centerZ) >> 4;
+        if (Math.abs(chunkX - requestedChunkX) >= RECENTER || Math.abs(chunkZ - requestedChunkZ) >= RECENTER
+                || AtlasClientCache.layer != requestedLayer) request();
+    }
+
+    // Closed (or replaced by another screen): the server stops sending, and the ground's texture is let go
+    @Override
+    public void removed()
+    {
+        super.removed();
+        if (id != null) ClientPacketDistributor.sendToServer(new AtlasPayloads.StopAll(id));
+        AtlasScreenTexture.release();
     }
 
     // The Atlas as it is now (markers change while it's open): the carried one with the same id, else the opened stack
@@ -167,42 +202,15 @@ public class AtlasScreen extends Screen
         if (!dragging) hover(graphics, shown, player, mouseX, mouseY);
     }
 
-    // The ground: one rectangle per run of same-coloured cells in each row (much fewer than one per cell)
+    // The ground: one texture of the cells in view (AtlasScreenTexture). The first cell column / row is the one the
+    // map's west / north edge falls in, drawn from just outside the edge (the scissor cuts it to the map).
     private void drawGround(GuiGraphicsExtractor graphics)
     {
         int cell = cell(), blocks = blocks();
-        // The first cell column / row: the one the map's west / north edge falls in, drawn from just outside the edge
         long firstColumn = (long) Math.floor(westEdge() / blocks);
         long firstRow = (long) Math.floor(northEdge() / blocks);
         double startX = screenX(firstColumn * blocks), startZ = screenZ(firstRow * blocks);
-        for (int row = 0; startZ + row * cell < bottom(); row++)
-        {
-            int y0 = Math.max(top(), (int) Math.floor(startZ + row * cell));
-            int y1 = Math.min(bottom(), (int) Math.floor(startZ + (row + 1) * cell));
-            if (y1 <= y0) continue;
-            int z = (int) ((firstRow + row) * blocks);
-            int runColor = 0, runStart = 0;
-            for (int column = 0; ; column++)
-            {
-                double cellLeft = startX + column * cell;
-                boolean done = cellLeft >= right();
-                int x0 = Math.min(right(), Math.max(left(), (int) Math.floor(cellLeft)));
-                int color = 0;
-                if (!done)
-                {
-                    int packed = AtlasClientCache.color((int) ((firstColumn + column) * blocks), z);
-                    // 0-3: not explored (packed colours 0-3 are the "none" colour): plain paper
-                    color = packed <= 3 ? 0 : MapColor.getColorFromPackedId(packed);
-                }
-                if (done || color != runColor)
-                {
-                    if (runColor != 0 && x0 > runStart) graphics.fill(runStart, y0, x0, y1, runColor);
-                    if (done) break;
-                    runColor = color;
-                    runStart = x0;
-                }
-            }
-        }
+        AtlasScreenTexture.draw(graphics, left(), top(), right(), bottom(), startX, startZ, firstColumn, firstRow, cell, blocks);
     }
 
     // This dimension's markers that are on the map; returns them (for the hover tooltip)

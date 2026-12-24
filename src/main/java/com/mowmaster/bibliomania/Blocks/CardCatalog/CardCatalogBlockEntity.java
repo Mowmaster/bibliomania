@@ -38,10 +38,14 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
     private static final int CHECK_TICKS = 40;
     private static final String TAG_DRAWERS = "drawers";
     private static final String TAG_MISSING = "missing";
+    private static final String TAG_STOCK = "stock";
 
     private final DrawerEntry[] drawers = new DrawerEntry[MAX_DRAWERS];
     // Bit n: drawer n's item or book isn't in the library
     private int missing;
+    // Each drawer's stock in the library, worked out with the check below and synced (the reading HUD's label shows the
+    // hovered drawer's): an item drawer's count, a type drawer's amount; -1 for book and trade drawers (or unknown)
+    private final long[] stock = new long[MAX_DRAWERS];
     private final CBTintData tints;
     private final LibraryLink libraryLink = new LibraryLink(this::sync);
 
@@ -49,6 +53,7 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
     {
         super(libBlockEntityRegistry.CARD_CATALOG.get(), pos, state);
         this.tints = new CBTintData(this, MAX_DRAWERS + 1);
+        java.util.Arrays.fill(stock, -1);
     }
 
     public int size()
@@ -77,6 +82,12 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
         return (missing & (1 << drawer)) != 0;
     }
 
+    // How much of the drawer's item (or type) the library holds, as last checked; -1 if it doesn't count one
+    public long stock(int drawer)
+    {
+        return drawer >= 0 && drawer < MAX_DRAWERS ? stock[drawer] : -1;
+    }
+
     // ---- Checking against the library (server) ----
 
     public void serverTick(ServerLevel level)
@@ -88,15 +99,38 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
     {
         LibraryControllerBlockEntity library = library(level, worldPosition);
         int newMissing = 0;
+        long[] newStock = new long[MAX_DRAWERS];
+        java.util.Arrays.fill(newStock, -1);
         for (int drawer = 0; drawer < size(); drawer++)
         {
             DrawerEntry entry = drawers[drawer];
+            if (entry == null) continue;
+            boolean there = false;
+            if (library != null)
+            {
+                // An item drawer: its count (at any damage, as drawers match), which also says whether it's there
+                if (entry.kind() == DrawerEntry.Kind.ITEM)
+                {
+                    newStock[drawer] = library.countMatching(entry.icon(), false);
+                    there = newStock[drawer] > 0;
+                }
+                else
+                {
+                    there = library.has(entry);
+                    // A type drawer: the library's amount of it (of its fluid, for a fluid drawer)
+                    if (entry.kind() == DrawerEntry.Kind.TYPE && entry.transportType() != null)
+                    {
+                        newStock[drawer] = library.typeTotals(entry.transportType(), entry.filter())[0];
+                    }
+                }
+            }
             // Out of knowledge (LibraryCosts): every drawer shows as missing
-            if (entry != null && (library == null || !library.isFueled() || !library.has(entry))) newMissing |= 1 << drawer;
+            if (library == null || !library.isFueled() || !there) newMissing |= 1 << drawer;
         }
-        if (newMissing != missing)
+        if (newMissing != missing || !java.util.Arrays.equals(newStock, stock))
         {
             missing = newMissing;
+            System.arraycopy(newStock, 0, stock, 0, MAX_DRAWERS);
             sync();
         }
     }
@@ -149,6 +183,8 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
         }
         output.store(TAG_DRAWERS, DrawerEntry.Slot.CODEC.listOf(), set);
         output.putInt(TAG_MISSING, missing);
+        // A list of longs (Codec.LONG.listOf()): the stock, for clients
+        output.store(TAG_STOCK, com.mojang.serialization.Codec.LONG.listOf(), java.util.Arrays.stream(stock).boxed().toList());
         tints.save(output);
         libraryLink.save(output);
     }
@@ -164,6 +200,9 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
             if (slot.drawer() >= 0 && slot.drawer() < MAX_DRAWERS) drawers[slot.drawer()] = slot.entry();
         }
         missing = input.getIntOr(TAG_MISSING, 0);
+        java.util.Arrays.fill(stock, -1);
+        List<Long> savedStock = input.read(TAG_STOCK, com.mojang.serialization.Codec.LONG.listOf()).orElse(List.of());
+        for (int drawer = 0; drawer < Math.min(MAX_DRAWERS, savedStock.size()); drawer++) stock[drawer] = savedStock.get(drawer);
         libraryLink.load(input);
         // Only re-mesh on clients when a colour changed
         // (a drawer's fixed colour changing counts too)

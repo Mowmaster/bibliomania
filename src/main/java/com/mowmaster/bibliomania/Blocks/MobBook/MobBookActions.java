@@ -60,10 +60,19 @@ public final class MobBookActions
 {
     private MobBookActions() {}
 
-    // While an inventory kill is running: the temporary mob, and the player its drops and XP go to.
-    // Everything here runs on the server thread, one kill at a time, so a plain field is enough.
-    private record Redirect(LivingEntity mob, Player player) {}
+    // While an inventory kill is running: the temporary mob, and the player its drops and XP go to (or, for a machine,
+    // the Collected they go into instead). Everything here runs on the server thread, one kill at a time, so a plain
+    // field is enough.
+    private record Redirect(LivingEntity mob, Player player, @Nullable Collected into) {}
     @Nullable private static Redirect redirect;
+
+    // What a machine's book kill (a dispenser working a book: Blocks/Dispensing/BookToolUse) gives instead of dropping
+    // it: the drops and the experience, for the machine to put away (or not, and then the kill doesn't count)
+    public static final class Collected
+    {
+        public final List<ItemStack> items = new ArrayList<>();
+        public int experience;
+    }
 
     // ---- Temporary mobs ----
 
@@ -201,16 +210,31 @@ public final class MobBookActions
     public static MobBookContents shearKill(ServerLevel level, MobBookContents contents, Player player, ItemStack shears,
                                             Vec3 at, boolean toPlayer)
     {
+        return shearKill(level, contents, player, shears, at, toPlayer, null);
+    }
+
+    // The same with everything (shearing drops, death drops, XP) going into `into` (a machine)
+    public static MobBookContents shearKill(ServerLevel level, MobBookContents contents, Player player, ItemStack shears,
+                                            Vec3 at, Collected into)
+    {
+        return shearKill(level, contents, player, shears, at, false, into);
+    }
+
+    private static MobBookContents shearKill(ServerLevel level, MobBookContents contents, Player player, ItemStack shears,
+                                             Vec3 at, boolean toPlayer, @Nullable Collected into)
+    {
         MobBookDrops.MobDrop drop = MobBookDrops.shearKillFor(contents);
         if (drop == null || contents.adults() <= 0) return contents;
         BlockPos pos = BlockPos.containing(at);
         for (ItemStack item : MobBookDrops.rollShear(level, contents, drop, 1, at, shears))
         {
-            if (toPlayer) StorageInteractions.giveToPlayer(player, item);
+            if (into != null) into.items.add(item);
+            else if (toPlayer) StorageInteractions.giveToPlayer(player, item);
             else Block.popResource(level, pos, item);
         }
         level.playSound(null, pos, SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1f, 1f);
-        int killed = kill(level, contents, 1, player, at, toPlayer);
+        int killed = into != null ? kill(level, 1, player, at, false, into, () -> createFor(contents, level))
+                : kill(level, contents, 1, player, at, toPlayer);
         return contents.withKilled(killed);
     }
 
@@ -222,13 +246,25 @@ public final class MobBookActions
     public static int kill(ServerLevel level, MobBookContents contents, int count, Player player, Vec3 at, boolean toPlayer)
     {
         if (contents.type().isEmpty()) return 0;
-        return kill(level, count, player, at, toPlayer, () -> createFor(contents, level));
+        return kill(level, count, player, at, toPlayer, null, () -> createFor(contents, level));
     }
 
     // The same for any book: `type` mobs with `look` (the Book of Essence)
     public static int kill(ServerLevel level, EntityType<?> type, DataComponentMap look, int count, Player player, Vec3 at, boolean toPlayer)
     {
-        return kill(level, count, player, at, toPlayer, () -> createFor(type, look, level));
+        return kill(level, count, player, at, toPlayer, null, () -> createFor(type, look, level));
+    }
+
+    // Kills for a machine: as `attacker` (a fake player holding its weapon), the drops and XP collected into `into`
+    public static int kill(ServerLevel level, MobBookContents contents, int count, Player attacker, Vec3 at, Collected into)
+    {
+        if (contents.type().isEmpty()) return 0;
+        return kill(level, count, attacker, at, false, into, () -> createFor(contents, level));
+    }
+
+    public static int kill(ServerLevel level, EntityType<?> type, DataComponentMap look, int count, Player attacker, Vec3 at, Collected into)
+    {
+        return kill(level, count, attacker, at, false, into, () -> createFor(type, look, level));
     }
 
     // Whether a book kill is running right now: those deaths aren't real kills (EssenceActions doesn't count them)
@@ -239,7 +275,7 @@ public final class MobBookActions
     private static boolean bookKill = false;
 
     // Supplier<Entity>: a function with no arguments that returns a new temporary mob each time it's called (get())
-    private static int kill(ServerLevel level, int count, Player player, Vec3 at, boolean toPlayer, Supplier<Entity> factory)
+    private static int kill(ServerLevel level, int count, Player player, Vec3 at, boolean toPlayer, @Nullable Collected into, Supplier<Entity> factory)
     {
         DamageSource source = level.damageSources().playerAttack(player);
         int killed = 0;
@@ -248,7 +284,7 @@ public final class MobBookActions
         {
             for (int i = 0; i < count; i++)
             {
-                if (killOne(level, factory.get(), i == 0, source, player, at, toPlayer)) killed++;
+                if (killOne(level, factory.get(), i == 0, source, player, at, toPlayer, into)) killed++;
                 else break;
             }
         }
@@ -262,14 +298,14 @@ public final class MobBookActions
     // One kill. `first`: a lethal hit, so vanilla plays this mob's death sound (and then calls die); later kills just
     // die, so a big sneak-kill isn't a wall of sound. Returns false if the mob couldn't be made.
     private static boolean killOne(ServerLevel level, @Nullable Entity created, boolean first, DamageSource source,
-                                   Player player, Vec3 at, boolean toPlayer)
+                                   Player player, Vec3 at, boolean toPlayer, @Nullable Collected into)
     {
         if (!(created instanceof LivingEntity mob)) return false;
         mob.setPos(at.x, at.y, at.z);
         // Counts as killed by the player: player-only drops and XP happen, and Looting applies
         mob.setLastHurtByPlayer(player, 100);
 
-        if (toPlayer) redirect = new Redirect(mob, player);
+        if (toPlayer || into != null) redirect = new Redirect(mob, player, into);
         try
         {
             if (first) mob.hurtServer(level, source, Float.MAX_VALUE);
@@ -316,7 +352,8 @@ public final class MobBookActions
         if (target == null || event.getEntity() != target.mob()) return;
         for (ItemEntity drop : event.getDrops())
         {
-            StorageInteractions.giveToPlayer(target.player(), drop.getItem());
+            if (target.into() != null) target.into().items.add(drop.getItem());
+            else StorageInteractions.giveToPlayer(target.player(), drop.getItem());
         }
         event.setCanceled(true); // so they aren't also dropped in the world
     }
@@ -326,7 +363,8 @@ public final class MobBookActions
     {
         Redirect target = redirect;
         if (target == null || event.getEntity() != target.mob()) return;
-        target.player().giveExperiencePoints(event.getDroppedExperience());
+        if (target.into() != null) target.into().experience += event.getDroppedExperience();
+        else target.player().giveExperiencePoints(event.getDroppedExperience());
         event.setDroppedExperience(0);
     }
 }
