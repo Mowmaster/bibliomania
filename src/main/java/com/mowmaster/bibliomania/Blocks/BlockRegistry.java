@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks;
 
+import com.mowmaster.bibliomania.Blocks.Crafter.StorageCrafterBlock;
 import com.mowmaster.bibliomania.Blocks.Deposit.StorageAccessPointBlock;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlock;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
@@ -187,6 +188,9 @@ public class BlockRegistry
     // The Storage Detector: a redstone signal from each face whose item the library has run out of
     public static final DeferredBlock<StorageDetectorBlock> STORAGE_DETECTOR = registerBlock("storage_detector",
             properties -> new StorageDetectorBlock(properties.strength(3.5f).requiresCorrectToolForDrops().sound(SoundType.STONE)));
+    // The Storage Crafter: crafts with the library's Crafting Books on a redstone signal (see StorageCrafterBlock)
+    public static final DeferredBlock<StorageCrafterBlock> STORAGE_CRAFTER = registerBlock("storage_crafter",
+            properties -> new StorageCrafterBlock(properties.strength(3.5f).requiresCorrectToolForDrops().sound(SoundType.STONE)));
     public static final DeferredBlock<StorageAccessPointBlock> STORAGE_ACCESS_POINT = registerBlock("storage_access_point",
             properties -> new StorageAccessPointBlock(properties.strength(3.5f).requiresCorrectToolForDrops().sound(SoundType.STONE)));
 

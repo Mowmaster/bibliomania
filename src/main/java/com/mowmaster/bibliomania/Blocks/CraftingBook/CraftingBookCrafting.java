@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.CraftingBook;
 
+import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryControllerBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryDeposit;
 import com.mowmaster.mowlib.transport.ItemTransportStorage;
@@ -8,6 +9,7 @@ import com.mowmaster.mowlib.transport.TransportTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -183,7 +185,8 @@ public final class CraftingBookCrafting
                 continue;
             }
             // With a library: slots using the same item share what the library has of it (8 plank slots and 82 planks
-            // in the library are 10 crafts, not 82). Stackables and containers (buckets, bottles) match exactly; tools at any wear.
+            // in the library are 10 crafts, not 82). Stackables and containers (buckets, bottles) match exactly; tools as any
+            // one of that tool (LibraryDeposit#matches: any wear, enchanted or not).
             boolean exact = one.getMaxStackSize() > 1 || !leftover.isEmpty() || LibraryDeposit.isFluidBucket(one);
             Shared group = null;
             for (Shared each : shared)
@@ -258,6 +261,28 @@ public final class CraftingBookCrafting
             times++;
         }
         return new CraftedMany(current, results, leftovers, times);
+    }
+
+    // One craft by a Crafting Book shelved in a library, with everything made going into that library: the result and
+    // the recipe's leftovers (empty buckets...). What the library can't take drops above `at` (the block that asked:
+    // the Storage Crafter). Returns whether it crafted. The book's slots are topped up from the library as on a lectern.
+    public static boolean craftIntoLibrary(ServerLevel level, LibraryControllerBlockEntity library, BookcaseBlockEntity shelf, int slot, BlockPos at)
+    {
+        ItemStack book = shelf.getBook(slot);
+        if (!(book.getItem() instanceof CraftingBookItem)) return false;
+        CraftedMany crafted = craftUpTo(level, CraftingBookItem.contents(book), library, at, 1);
+        if (crafted.times() <= 0) return false;
+        CraftingBookItem.setContents(book, crafted.contents(), level);
+        // The Bookcase saves and tells clients (lecterns showing the book catch up on their next refresh)
+        shelf.bookUpdated(slot);
+        List<ItemStack> made = new ArrayList<>(crafted.leftovers());
+        made.addAll(crafted.results());
+        for (ItemStack stack : made)
+        {
+            ItemStack rest = LibraryDeposit.store(library, stack, at);
+            if (!rest.isEmpty()) Containers.dropItemStack(level, at.getX() + 0.5, at.getY() + 1.1, at.getZ() + 0.5, rest);
+        }
+        return true;
     }
 
     // How many of the result one sneak + left-click aims for: a stack of it (one craft for unstackable results)

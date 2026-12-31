@@ -1,5 +1,7 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookItem;
+import com.mowmaster.bibliomania.Items.LibraryToolEvents;
 import com.mowmaster.mowlib.util.LeftClickCooldown;
 
 import com.mowmaster.bibliomania.Blocks.Library.LibraryCosts;
@@ -40,6 +42,14 @@ public final class LecternEvents
         if (!(state.getBlock() instanceof ReadingLecternBlock)) return;
         // ... and sneak + a dye dyes the lectern (without sneaking, an open book gets the dye)
         if (ReadingLecternBlock.arrowAt(state, event.getHitVec()) != 0 || IColorableBlock.dyeColorOf(event.getItemStack()) != null)
+        {
+            event.setUseBlock(TriState.TRUE);
+        }
+        // ... and with a Crafting Book open, sneak + an item puts the whole held stack into its selected slot (the
+        // shown book is synced, so the client agrees)
+        else if (!event.getItemStack().isEmpty() && !LibraryToolEvents.isTool(event.getItemStack())
+                && event.getLevel().getBlockEntity(event.getPos()) instanceof ReadingLecternBlockEntity lectern
+                && lectern.showsWholeBook() && lectern.getShownBook().getItem() instanceof CraftingBookItem)
         {
             event.setUseBlock(TriState.TRUE);
         }

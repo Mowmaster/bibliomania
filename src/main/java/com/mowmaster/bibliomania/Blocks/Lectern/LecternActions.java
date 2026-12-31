@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import net.minecraft.network.chat.Component;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookCrafting;
@@ -74,11 +75,13 @@ public final class LecternActions
         ItemStack book = shelf.getBook(page.slot());
         BlockPos pos = lectern.getBlockPos();
         boolean used = false;
-        if (book.getItem() instanceof CropBookItem) used = useCrop(level, player, hand, held, book, pos);
+        // Wool under the lectern: the book's kills, shearing, milking and harvests make no sound (BookSounds)
+        boolean quiet = BookSounds.woolUnder(level, pos);
+        if (book.getItem() instanceof CropBookItem) used = BookSounds.quietly(quiet, () -> useCrop(level, player, hand, held, book, pos));
         else if (book.getItem() instanceof VillagerBookItem) used = useLedger(level, player, held, book, pos);
         else if (book.getItem() instanceof BarterBookItem) used = BarterBookItem.lecternUse(book, held, player);
-        else if (book.getItem() instanceof MobBookItem) used = MobBookItem.lecternUse(book, held, player);
-        else if (book.getItem() instanceof EssenceBookItem) used = EssenceBookItem.lecternUse(book, held, player);
+        else if (book.getItem() instanceof MobBookItem) used = BookSounds.quietly(quiet, () -> MobBookItem.lecternUse(book, held, player));
+        else if (book.getItem() instanceof EssenceBookItem) used = BookSounds.quietly(quiet, () -> EssenceBookItem.lecternUse(book, held, player));
         else if (book.getItem() instanceof CraftingBookItem) used = useCrafting(level, player, held, book);
         else if (book.getItem() instanceof StorageBookItem storage)
         {
@@ -101,10 +104,12 @@ public final class LecternActions
         ItemStack held = player.getMainHandItem();
         BlockPos pos = lectern.getBlockPos();
         boolean used = false;
-        if (book.getItem() instanceof CropBookItem) used = harvestCrop(level, player, book, pos);
+        // Wool under the lectern: the book's kills, shearing, milking and harvests make no sound (BookSounds)
+        boolean quiet = BookSounds.woolUnder(level, pos);
+        if (book.getItem() instanceof CropBookItem) used = BookSounds.quietly(quiet, () -> harvestCrop(level, player, book, pos));
         // A sword's kill (and shears, milking) are the books' right-click actions in an inventory
-        else if (book.getItem() instanceof MobBookItem) used = MobBookItem.lecternUse(book, held, player);
-        else if (book.getItem() instanceof EssenceBookItem) used = EssenceBookItem.lecternUse(book, held, player);
+        else if (book.getItem() instanceof MobBookItem) used = BookSounds.quietly(quiet, () -> MobBookItem.lecternUse(book, held, player));
+        else if (book.getItem() instanceof EssenceBookItem) used = BookSounds.quietly(quiet, () -> EssenceBookItem.lecternUse(book, held, player));
         // A Crafting Book crafts once; the result goes to the player
         else if (book.getItem() instanceof CraftingBookItem) used = craft(level, lectern, book, player);
         else if (book.getItem() instanceof StorageBookItem storage)
@@ -208,12 +213,13 @@ public final class LecternActions
 
     // ---- Crafting Book ----
 
-    // Right-click with an item: it goes into the book's selected slot
+    // Right-click with an item: one goes into the book's selected slot (sneaking: the whole held stack; LecternEvents
+    // lets that sneaking click reach the lectern)
     private static boolean useCrafting(ServerLevel level, Player player, ItemStack held, ItemStack book)
     {
         if (held.isEmpty()) return false;
         CraftingContents contents = CraftingBookItem.contents(book);
-        CraftingContents.Inserted inserted = contents.insert(contents.selected(), ItemResource.of(held), held.getCount());
+        CraftingContents.Inserted inserted = contents.insert(contents.selected(), ItemResource.of(held), player.isShiftKeyDown() ? held.getCount() : 1);
         if (inserted.count() <= 0) return false;
         CraftingBookItem.setContents(book, inserted.contents(), level);
         held.consume(inserted.count(), player);

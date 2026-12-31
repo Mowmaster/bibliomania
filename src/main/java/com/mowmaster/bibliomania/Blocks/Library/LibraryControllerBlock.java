@@ -7,7 +7,6 @@ import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
 import com.mowmaster.mowlib.tint.IColorableBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -142,9 +141,8 @@ public class LibraryControllerBlock extends Block implements IColorableBlock
             if (controller.isLocked()) return InteractionResult.SUCCESS;
             return tryDyeBlock(stack, state, level, pos, player, hitResult);
         }
-        // Anything that stands on a Bookcase (the books and the Atlas)
-        if (BookcaseBlock.isShelfBook(stack)
-                && BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(BibliomaniaReferences.MODID))
+        // Anything that stands on a Bookcase (the books, from any mod, and the Atlas)
+        if (BookcaseBlock.isShelfBook(stack))
         {
             if (!level.isClientSide())
             {

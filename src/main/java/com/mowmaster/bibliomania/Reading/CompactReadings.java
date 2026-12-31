@@ -1,5 +1,7 @@
 package com.mowmaster.bibliomania.Reading;
 
+import com.mowmaster.bibliomania.Blocks.Crafter.StorageCrafterBlockEntity;
+import com.mowmaster.bibliomania.Blocks.StorageBook.StorageBookItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneMode;
@@ -52,6 +54,7 @@ import java.util.List;
 //   Book of Essence: its essence % until complete, then its mob and how many are stored
 //   Farmer's Almanac: its crop and stage; Compacting Book: its most compacted tier; Mass Book: its item and total
 //   Books of Fluids / Experience / Energy: amount / capacity; Bookcase: space used; Library Controller: its blocks
+//   Reading Lectern: a whole book as that book; items shown (a page, a catalog item, a type) with their amount
 //   anything else: just its name (MowLib's plain label)
 public final class CompactReadings
 {
@@ -113,6 +116,17 @@ public final class CompactReadings
             if (mode == RedstoneMode.PULSED) count.withStyle(ChatFormatting.GOLD);
             return label(state, List.of(ReadingLabel.Row.item(watched, hud("compact_detector", watched.getHoverName(), count))));
         }
+        // A Storage Crafter: the face looked at, "Chest x12" (how many the library can supply), "Chest ?" (its book isn't
+        // in the library)
+        if (context.blockEntity() instanceof StorageCrafterBlockEntity crafter)
+        {
+            Direction face = context.hit().getDirection();
+            DrawerEntry entry = crafter.face(face);
+            if (entry == null) return null;
+            int count = crafter.craftable(face);
+            ItemStack makes = entry.icon().copyWithCount(1);
+            return label(state, List.of(ReadingLabel.Row.item(makes, hud("compact_count", makes.getHoverName(), count < 0 ? "?" : String.format("%,d", count)))));
+        }
         if (context.blockEntity() instanceof LibraryControllerBlockEntity controller)
         {
             return label(state, List.of(ReadingLabel.Row.text(hud("compact_members", controller.getMemberCount()))));
@@ -129,6 +143,22 @@ public final class CompactReadings
         {
             ReadingLabel.Row row = bookRow(lectern.getShownBook(), context.level().getGameTime());
             return row == null ? null : label(state, List.of(row));
+        }
+        // A Reading Lectern showing items (an open page, a card catalog item, a library-wide type): the item and how
+        // much there is: "Iron Ingot x1,234", or for a type drawer in the type's own unit, "Water Bucket: 2,000 mB /
+        // 64,000 mB" (the type comes from the book it's drawn as, which is synced; the count from shownAmount)
+        if (context.blockEntity() instanceof com.mowmaster.bibliomania.Blocks.Lectern.ReadingLecternBlockEntity lectern
+                && !lectern.showsWholeBook() && !lectern.getShown().isEmpty())
+        {
+            ItemStack shown = lectern.getShown().copyWithCount(1);
+            if (lectern.showsType() && lectern.getShownBook().getItem() instanceof StorageBookItem typeBook)
+            {
+                TransportType<?> type = typeBook.book().type();
+                return label(state, List.of(ReadingLabel.Row.item(shown, hud("compact_amount_of", shown.getHoverName(),
+                        type.amountText(lectern.getShownAmount()), type.amountText(lectern.getShownCapacity())))));
+            }
+            return label(state, List.of(ReadingLabel.Row.item(shown, hud("compact_count", shown.getHoverName(),
+                    String.format("%,d", lectern.getShownAmount())))));
         }
         if (context.blockEntity() instanceof PickupableBook placed)
         {

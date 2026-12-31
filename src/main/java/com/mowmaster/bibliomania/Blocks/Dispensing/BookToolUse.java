@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Dispensing;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
 import com.mowmaster.bibliomania.Blocks.CropBook.CropBookActions;
 import com.mowmaster.bibliomania.Blocks.CropBook.CropBookBlockEntity;
@@ -215,7 +216,7 @@ public final class BookToolUse
         if (drops.isEmpty() || !sink.deliver(drops, 0)) return failed(stack);
         save.accept(contents.withStage(0));
         if (tree) tool.hurtAndBreak(1, level, null, broken -> {});
-        level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
+        BookSounds.play(level, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
         return new Result(true, tool);
     }
 

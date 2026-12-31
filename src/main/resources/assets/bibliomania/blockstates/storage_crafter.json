@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "bibliomania:block/crafter/storage_crafter"
+    },
+    "powered=true": {
+      "model": "bibliomania:block/crafter/storage_crafter_on"
+    }
+  }
+}

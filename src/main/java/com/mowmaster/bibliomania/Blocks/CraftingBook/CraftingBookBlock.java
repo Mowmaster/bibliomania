@@ -109,7 +109,9 @@ public class CraftingBookBlock extends BookBlock
         {
             int part = partAt(state, hitResult);
             int slot = part >= 0 && part < OUTPUT ? part : book.contents().selected();
-            int inserted = book.insert(slot, stack);
+            // One at a time (setting out a recipe: a chest's eight planks), or sneaking the whole held stack
+            // (CraftingBookEvents lets a sneaking click with an item reach the book)
+            int inserted = book.insert(slot, stack, player.isShiftKeyDown() ? stack.getCount() : 1);
             if (inserted > 0)
             {
                 stack.consume(inserted, player); // creative players keep their stack

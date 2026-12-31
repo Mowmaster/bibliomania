@@ -26,6 +26,7 @@ import com.mowmaster.bibliomania.Blocks.Bookcase.PagedShelfHandler;
 import com.mowmaster.bibliomania.Blocks.Bookcase.ShelvedBook;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
 import com.mowmaster.mowlib.paging.IPagedStorageItem;
+import com.mowmaster.mowlib.paging.PagedContents;
 import com.mowmaster.mowlib.paging.PagedStorageInteractions;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
@@ -136,6 +137,28 @@ public class BookItem extends BlockItem implements IPagedStorageItem, ShelvedBoo
                                             Player player, SlotAccess carriedItem)
     {
         return PagedStorageInteractions.otherStackedOnMe(this, self, other, slot, clickAction, player, carriedItem);
+    }
+
+    // Right-click taking out (MowLib's bundle-style click calls this): the selected page, or when that one is empty,
+    // the first page after it that holds something (round to the start again), so a book empties click after click
+    // without turning to each page. The page it came from becomes the selected one. Pages the book won't give out by
+    // hand (allowsTakeOut: a half-eaten cake in the Breakfast Club) are passed over.
+    // IPagedStorageItem.super.extractSelected(self): calls the interface's own (default) version of this method, which
+    // takes from the selected page.
+    @Override
+    public ItemStack extractSelected(ItemStack self)
+    {
+        PagedContents contents = contents(self);
+        int pages = contents.pages();
+        int start = contents.selectedPage();
+        for (int step = 0; step < pages; step++)
+        {
+            int page = Math.floorMod(start + step, pages);
+            if (contents.stack(page).isEmpty() || !allowsTakeOut(self, page)) continue;
+            if (page != start) setContents(self, contents.withPage(page));
+            return IPagedStorageItem.super.extractSelected(self);
+        }
+        return ItemStack.EMPTY;
     }
 
     @Override

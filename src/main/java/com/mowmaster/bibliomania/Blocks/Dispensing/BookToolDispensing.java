@@ -1,5 +1,7 @@
 package com.mowmaster.bibliomania.Blocks.Dispensing;
 
+import net.minecraft.core.BlockPos;
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.bibliomania.Blocks.MobBook.MobBookMilking;
 import net.minecraft.core.Holder;
@@ -104,10 +106,13 @@ public final class BookToolDispensing
         @Override
         public ItemStack dispense(BlockSource source, ItemStack stack)
         {
-            BookToolUse.Result result = BookToolUse.use(source, stack);
+            // Wool under the book (or the lectern showing it) in front: the job is quiet, the dispenser's click too
+            BlockPos front = source.pos().relative(source.state().getValue(DispenserBlock.FACING));
+            boolean quiet = BookSounds.woolUnder(source.level(), front);
+            BookToolUse.Result result = BookSounds.quietly(quiet, () -> BookToolUse.use(source, stack));
             if (result == null) return fallback(stack).dispense(source, stack);
             // The dispenser's own click: the working one, or the failing one
-            source.level().levelEvent(result.worked() ? LevelEvent.SOUND_DISPENSER_DISPENSE : LevelEvent.SOUND_DISPENSER_FAIL, source.pos(), 0);
+            if (!quiet) source.level().levelEvent(result.worked() ? LevelEvent.SOUND_DISPENSER_DISPENSE : LevelEvent.SOUND_DISPENSER_FAIL, source.pos(), 0);
             return result.left();
         }
 

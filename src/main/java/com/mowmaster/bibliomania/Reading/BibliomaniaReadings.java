@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Reading;
 
+import com.mowmaster.bibliomania.Blocks.Crafter.StorageCrafterBlockEntity;
 import net.minecraft.core.Direction;
 import com.mowmaster.bibliomania.Blocks.Redstone.RedstoneControllable;
 import com.mowmaster.bibliomania.Blocks.Detector.StorageDetectorBlockEntity;
@@ -88,6 +89,11 @@ public final class BibliomaniaReadings
         if (blockEntity instanceof StorageDetectorBlockEntity detector)
         {
             return ReadingPaper.of(List.of(state.getBlock().getName(), detector.describe(context.hit().getDirection())));
+        }
+        // A Storage Crafter: the face looked at (what its book makes, and how many the library can supply)
+        if (blockEntity instanceof StorageCrafterBlockEntity crafter)
+        {
+            return ReadingPaper.of(List.of(state.getBlock().getName(), crafter.describe(context.hit().getDirection())));
         }
         if (blockEntity instanceof ReadingLecternBlockEntity lectern) return ReadingPaper.of(readLectern(state, lectern, level, player));
         if (blockEntity instanceof BookcaseBlockEntity shelf && state.getBlock() instanceof BookcaseBlock bookcase)

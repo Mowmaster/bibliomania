@@ -318,11 +318,15 @@ public final class LibraryDeposit
 
     // ---- Out ----
 
-    // Whether a stored item counts as `wanted`. Exact: the same item with the same components. Fuzzy: the same apart
-    // from damage (worn shears are still shears; enchantments, names and the rest still have to match).
+    // Whether a stored item counts as `wanted`. Exact: the same item with the same components. Fuzzy ("item-like"):
+    // - anything with durability (tools, weapons, armour, bows, shields...): any one of that item, whatever its wear,
+    //   enchantments, anvil repair cost or name (a drawer set with a plain bow finds the enchanted ones; a Crafting Book
+    //   joining two bows takes enchanted ones too; a tool enchanted or repaired after its drawer was set is still found)
+    // - anything else: the same apart from damage (enchanted books, potions and the like keep what makes them differ)
     public static boolean matches(ItemResource resource, ItemStack wanted, boolean exact)
     {
         if (!resource.is(wanted.getItem())) return false;
+        if (!exact && wanted.has(DataComponents.MAX_DAMAGE)) return true;
         ItemStack stored = resource.toStack(1);
         if (exact) return ItemStack.isSameItemSameComponents(stored, wanted);
         ItemStack want = wanted.copyWithCount(1);

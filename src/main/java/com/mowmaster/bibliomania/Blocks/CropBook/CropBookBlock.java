@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.CropBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -96,9 +97,9 @@ public class CropBookBlock extends BookBlock
                 stack.hurtAndBreak(1, player, hand);
                 // Stonecutter: 26.3 made AXE_STRIP a Holder<SoundEvent> (value() gets the sound); in 26.1 it's the sound itself
                 //? if >=26.3 {
-                level.playSound(null, pos, SoundEvents.AXE_STRIP.value(), SoundSource.BLOCKS, 1f, 1f);
+                if (!BookSounds.woolUnder(level, pos)) level.playSound(null, pos, SoundEvents.AXE_STRIP.value(), SoundSource.BLOCKS, 1f, 1f);
                 //?} else
-                //level.playSound(null, pos, SoundEvents.AXE_STRIP, SoundSource.BLOCKS, 1f, 1f);
+                //if (!BookSounds.woolUnder(level, pos)) level.playSound(null, pos, SoundEvents.AXE_STRIP, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.SUCCESS;
         }
@@ -194,7 +195,7 @@ public class CropBookBlock extends BookBlock
             Block.popResource(level, pos, drop);
         }
         book.setContents(book.getContents().withStage(0));
-        level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
+        if (!BookSounds.woolUnder(level, pos)) level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
     }
 
 }

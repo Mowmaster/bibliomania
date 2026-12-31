@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania;
 
+import com.mowmaster.bibliomania.ClientSide.StorageCrafterRenderer;
 import com.mowmaster.bibliomania.Compat.Curios.CuriosClient;
 import net.neoforged.fml.ModList;
 import com.mowmaster.bibliomania.Blocks.Requestor.StorageDispenserBlockEntity;
@@ -103,6 +104,7 @@ public class BibliomaniaClient {
         event.registerBlockEntityRenderer(libBlockEntityRegistry.STORAGE_REQUESTOR.get(), context -> new RequestorRenderer<StorageRequestorBlockEntity>(context));
         event.registerBlockEntityRenderer(libBlockEntityRegistry.STORAGE_DISPENSER.get(), context -> new RequestorRenderer<StorageDispenserBlockEntity>(context));
         event.registerBlockEntityRenderer(libBlockEntityRegistry.STORAGE_DETECTOR.get(), StorageDetectorRenderer::new);
+        event.registerBlockEntityRenderer(libBlockEntityRegistry.STORAGE_CRAFTER.get(), StorageCrafterRenderer::new);
     }
 
     // The Bestiary's and Book of Essence's tooltip data -> the class that draws it

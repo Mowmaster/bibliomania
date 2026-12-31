@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.MobBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
 import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
 import com.mowmaster.mowlib.storage.StorageInteractions;
@@ -108,7 +109,7 @@ public class MobBookBlock extends BookBlock
                 else
                 {
                     int count = MobBookMilking.amount(contents, stack);
-                    for (ItemStack filled : MobBookMilking.milk(serverLevel, milking, stack, count, player, pos))
+                    for (ItemStack filled : BookSounds.quietly(BookSounds.woolUnder(level, pos), () -> MobBookMilking.milk(serverLevel, milking, stack, count, player, pos)))
                     {
                         StorageInteractions.giveToPlayer(player, filled);
                     }
@@ -127,7 +128,7 @@ public class MobBookBlock extends BookBlock
                 if (level instanceof ServerLevel serverLevel)
                 {
                     Vec3 at = Vec3.atCenterOf(pos).add(0, 0.2, 0);
-                    book.setContents(MobBookActions.shearKill(serverLevel, contents, player, stack, at, false));
+                    book.setContents(BookSounds.quietly(BookSounds.woolUnder(level, pos), () -> MobBookActions.shearKill(serverLevel, contents, player, stack, at, false)));
                     book.markKilled(); // the red flash
                     stack.hurtAndBreak(1, player, hand);
                 }
@@ -137,7 +138,7 @@ public class MobBookBlock extends BookBlock
             {
                 if (level instanceof ServerLevel serverLevel)
                 {
-                    for (ItemStack drop : MobBookActions.shear(serverLevel, contents, player, stack, Vec3.atCenterOf(pos)))
+                    for (ItemStack drop : BookSounds.quietly(BookSounds.woolUnder(level, pos), () -> MobBookActions.shear(serverLevel, contents, player, stack, Vec3.atCenterOf(pos))))
                     {
                         Block.popResource(serverLevel, pos, drop);
                     }
@@ -231,7 +232,7 @@ public class MobBookBlock extends BookBlock
         // Sneaking: 10% of the adults, rounded up (so always at least one)
         int count = player.isShiftKeyDown() ? (int) Math.ceil(contents.adults() * 0.1) : 1;
         Vec3 dropAt = Vec3.atCenterOf(pos).add(0, 0.2, 0);
-        int killed = MobBookActions.kill(level, contents, count, player, dropAt, false);
+        int killed = BookSounds.quietly(BookSounds.woolUnder(level, pos), () -> MobBookActions.kill(level, contents, count, player, dropAt, false));
         book.setContents(contents.withKilled(killed));
         book.markKilled();
     }

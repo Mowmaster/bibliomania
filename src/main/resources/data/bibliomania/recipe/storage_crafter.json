@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SBS",
+    "RCR",
+    "SRS"
+  ],
+  "key": {
+    "S": "minecraft:smooth_stone",
+    "B": "minecraft:book",
+    "R": "minecraft:redstone",
+    "C": "minecraft:crafting_table"
+  },
+  "result": {
+    "id": "bibliomania:storage_crafter",
+    "count": 1
+  }
+}

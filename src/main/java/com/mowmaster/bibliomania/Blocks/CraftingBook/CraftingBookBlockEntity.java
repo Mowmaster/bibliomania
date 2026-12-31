@@ -50,7 +50,13 @@ public class CraftingBookBlockEntity extends CBSyncedBlockEntity implements Pick
     // As much of the stack as fits into slot `slot`; returns how many went in
     public int insert(int slot, ItemStack stack)
     {
-        CraftingContents.Inserted result = contents.insert(slot, ItemResource.of(stack), stack.getCount());
+        return insert(slot, stack, stack.getCount());
+    }
+
+    // Puts up to `max` of the stack into the slot; returns how many went in
+    public int insert(int slot, ItemStack stack, int max)
+    {
+        CraftingContents.Inserted result = contents.insert(slot, ItemResource.of(stack), Math.min(max, stack.getCount()));
         if (result.count() > 0) setContents(result.contents());
         return result.count();
     }

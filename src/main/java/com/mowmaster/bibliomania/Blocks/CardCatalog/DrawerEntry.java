@@ -1,5 +1,9 @@
 package com.mowmaster.bibliomania.Blocks.CardCatalog;
 
+import com.mowmaster.bibliomania.api.CatalogType;
+import com.mowmaster.bibliomania.api.CatalogLook;
+import com.mowmaster.bibliomania.api.CatalogBook;
+import com.mowmaster.bibliomania.api.BibliomaniaApi;
 import com.mowmaster.mowlib.transport.ItemTransportStorage;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -120,9 +124,14 @@ public record DrawerEntry(Kind kind, ItemStack icon, ItemStack badge, Optional<U
         return typeId.flatMap(TransportTypes.REGISTRY::getOptional).orElse(null);
     }
 
-    // A fluids TYPE drawer's fluid (to show the right amount), or null for the whole type
+    // What a TYPE drawer counts (to show the right amount), or null for the whole type: a fluids drawer's fluid, or
+    // for another mod's type what its CatalogType makes of the filter id (BibliomaniaApi#registerCatalogType). The id is
+    // kept in `fluid` (its name from when only fluids had one; kept so saved drawers, and mods reading it, still work).
     public @Nullable Resource filter()
     {
+        if (fluid.isEmpty()) return null;
+        CatalogType<?> catalog = typeId.map(BibliomaniaApi::catalogType).orElse(null);
+        if (catalog != null) return catalog.resource(fluid.get());
         return fluid.flatMap(BuiltInRegistries.FLUID::getOptional).map(FluidResource::of).orElse(null);
     }
 
@@ -165,6 +174,14 @@ public record DrawerEntry(Kind kind, ItemStack icon, ItemStack badge, Optional<U
         TransportType<?> type = storageBook.book().type();
         Identifier typeId = type.getId();
         ItemStack book = new ItemStack(held.getItem());
+        // Another mod's type with its own look (BibliomaniaApi#registerCatalogType): its icon, names and filter
+        CatalogType<?> catalog = BibliomaniaApi.catalogType(typeId);
+        CatalogLook look = catalog == null ? null : catalog.look(held);
+        if (look != null)
+        {
+            return new DrawerEntry(Kind.TYPE, look.icon().copyWithCount(1), look.badge().copyWithCount(1), Optional.empty(), 0,
+                    Optional.of(look.title()), look.subject(), -1, Optional.of(typeId), look.filter());
+        }
         if (type == TransportTypes.FLUIDS.get())
         {
             // The fluid in it: its bucket as the icon, and only that fluid's amount shown
@@ -188,6 +205,13 @@ public record DrawerEntry(Kind kind, ItemStack icon, ItemStack badge, Optional<U
     private static DrawerEntry book(ItemStack held)
     {
         Item item = held.getItem();
+        // Another mod's book with its own look (CatalogBook)
+        CatalogLook look = item instanceof CatalogBook catalogBook ? catalogBook.catalogLook(held) : null;
+        if (look != null)
+        {
+            return new DrawerEntry(Kind.BOOK, look.icon().copyWithCount(1), look.badge().copyWithCount(1), Optional.of(bookId(held)), 0,
+                    Optional.of(look.title()), look.subject(), -1, Optional.empty(), Optional.empty());
+        }
         ItemStack icon = new ItemStack(item);
         // The book itself as the badge when the icon shows what's in it (crop, mob)
         ItemStack badge = ItemStack.EMPTY;

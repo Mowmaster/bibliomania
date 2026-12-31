@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.MobBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.mowlib.util.LeftClickCooldown;
 
 import com.mowmaster.bibliomania.BibliomaniaReferences;
@@ -200,7 +201,7 @@ public final class MobBookActions
             for (ItemStack drop : shearable.onSheared(player, shears, level, pos)) MobBookDrops.merge(items, drop.copy());
         }
         // The mob's own shear sound doesn't reach anyone (it isn't in the world), so play one at the book/player
-        level.playSound(null, pos, SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1f, 1f);
+        BookSounds.play(level, pos, SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1f, 1f);
         return items;
     }
 
@@ -232,7 +233,7 @@ public final class MobBookActions
             else if (toPlayer) StorageInteractions.giveToPlayer(player, item);
             else Block.popResource(level, pos, item);
         }
-        level.playSound(null, pos, SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1f, 1f);
+        BookSounds.play(level, pos, SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1f, 1f);
         int killed = into != null ? kill(level, 1, player, at, false, into, () -> createFor(contents, level))
                 : kill(level, contents, 1, player, at, toPlayer);
         return contents.withKilled(killed);
@@ -302,6 +303,8 @@ public final class MobBookActions
     {
         if (!(created instanceof LivingEntity mob)) return false;
         mob.setPos(at.x, at.y, at.z);
+        // A muted book (wool under it: BookSounds): the mob makes no hurt or death sound
+        if (BookSounds.muted()) mob.setSilent(true);
         // Counts as killed by the player: player-only drops and XP happen, and Looting applies
         mob.setLastHurtByPlayer(player, 100);
 

@@ -13,7 +13,10 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   - Block entity: MowLib `PagedStorage` (pages) + `CBTintData` (cover), implements `IPageHolder` and
     `ISpinningItemHolder`.
   - Item (`BookItem`, a MowLib `IPagedStorageItem`): contents in `mowlib:paged_contents`. Bundle-style clicks,
-    scroll / page keys to select a page, page-grid tooltip, `mowlib:paged_fullness` item model property.
+    scroll / page keys to select a page, page-grid tooltip, `mowlib:paged_fullness` item model property. Right-click
+    taking out (MowLib's bundle-style click) takes from the selected page or, when it's empty, the next page holding
+    something (round to the start), which becomes the selected one (`BookItem#extractSelected`, an override of MowLib's
+    default method).
   - Dyeing in crafting: MowLib's `mowlib:colorable_dye` (wool and leather books are in `#mowlib:dyeable_in_crafting`).
 - **Compacting Book** (`Blocks/CompactingBook/`): one item family in one pool counted in its lowest tier; every tier
   is a view of the pool (no crafting). Holds `CompactingBookItem.CAPACITY` (1024) of the top tier. The storage itself is
@@ -29,7 +32,8 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
 - **Crafting Book** (`Blocks/CraftingBook/`, crafted like the Compacting Book with a crafting table): a 3x3 grid of
   stacks (`CraftingContents` in `bibliomania:crafting_contents`, with the result and craftable count worked out on the
   server on every change: `CraftingBookCrafting.refresh`). Slot = page (scroll / page keys / arrows); tooltip and HUD
-  show it 3 wide (MowLib grid `columns`). Placed: right-click a cell puts in, left-click a cell takes out, left-click
+  show it 3 wide (MowLib grid `columns`). Placed: right-click a cell puts in one, sneak + right-click the held stack
+  (`CraftingBookEvents` lets that sneaking click reach the book; the same on a lectern, `LecternEvents`), left-click a cell takes out, left-click
   the right page crafts, sneaking up to a stack of the result (`craftUpTo`) (`CraftingBookRenderer` draws slot frames, items and the result). Never uses the last of a stackable item; leftovers that
   are the same item stay in the slot, others go to the player. On a Reading Lectern (`LecternActions`): the result
   spins above (the craftable count on the lectern's copy includes the library: `craftableWith`), left-click crafts to the player, a redstone pulse crafts into the library; the library tops up last
@@ -96,6 +100,10 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
     spawner; kills/spawners fill essence; at 100% spawns mobs over time; nether star/heavy core boosts.
     Contents in `bibliomania:essence_contents` (`EssenceContents`).
   - Temporary mobs: `MobBookActions.createTemporary` (ID -1, never added to the world).
+  - Wool under a placed Bestiary / Book of Essence / Farmer's Almanac, or under the Reading Lectern showing one, mutes
+    its kills (temporary mobs `setSilent`), shearing, milking, harvests, egg drops and a dispenser working it
+    (`Blocks/Book/BookSounds`: actions as a book at a spot run through `quietly(woolUnder(...), ...)`, the sound code
+    asks `muted()`; inventory use is never muted).
   - Timers and amounts: `ServerConfig` (`ModConfig.Type.SYNCED`, `<world>/syncedconfig/bibliomania-server.toml`).
 
 - **Breakfast Club**: holding MowLib's activation key eats the selected food without using the looked-at block
@@ -139,9 +147,18 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   of swords/axes/hoes/shears (tags) and milking containers on `DefaultDataComponentsBoundEvent` (`SERVER_DATA_LOAD`:
   world load and /reload; idempotent), falling back to the item's old behaviour when no such book is in front (none
   registered: as vanilla, equip if the stack is worn, else throw; spawn eggs and sulfur-cube blocks aren't wrapped).
+  Storage Crafter (`Blocks/Crafter/`, recipe like the Detector's with a crafting table): per face a Crafting Book of
+  the library (right-click a face with it: a `DrawerEntry` like a catalog drawer's, found by `bibliomania:book_id`;
+  sneak + empty hand clears). A redstone signal coming on crafts every set face once into the library
+  (`CraftingBookCrafting#craftIntoLibrary`); held on, again every `[library] redstoneInterval` ticks. `POWERED`
+  blockstate = the signal last seen (lights the strips). `StorageCrafterRenderer`: result + crafting table badge on
+  each face, "x12" craftable from the library under it ("?" while the book isn't in the library).
+  Item-like (fuzzy) matching (`LibraryDeposit#matches`): anything with durability is any one of that item (any wear,
+  enchantments, repair cost, name); everything else the same apart from damage. Used by lecterns, catalog item
+  drawers, requestor patterns and the Crafting Book's tool refills.
   Card Catalog drawers count the library's stock in their 2-second check (`CardCatalogBlockEntity#stock`, synced): the
   hovered drawer's label shows it. A Reading Lectern showing items: empty-hand right-click says the item and stock
-  over the hotbar (`LecternActions.tellStock`).
+  over the hotbar (`LecternActions.tellStock`); compact mode shows the item and amount (a type drawer's in its unit).
   A lectern remembers the book page it shows (`Anchor`, by Bookcase, slot and book page) so pages appearing before it
   (stored items, craft results) don't move it; turning a page clears it. Card Catalog: a Crafting Book's drawer shows
   its result with a crafting table badge.
@@ -150,6 +167,15 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   Fill order: `LibraryPriority` (Priority Scroll; Bookcases 0-1000, Chiseled Bookshelves default 100 in their block
   entity's persistent data, storage books 0-100 within their Bookcase, kept on the item as `bibliomania:priority`).
 
+- **API for other mods** (`api/`): `BibliomaniaApi`'s header lists every way in. `registerCatalogType(typeId,
+  CatalogType)` (Card Catalog TYPE drawers for storage books of another mod's transport type: look + filter id, the
+  id kept in `DrawerEntry#fluid`, whose name and `typeId` stay as they are because Dust's old mixin shadows them),
+  `CatalogBook` on another mod's book item (BOOK drawers), `registerCostUnit` (`LibraryCosts#unitSize`),
+  `library(level, pos)` -> `LibraryAccess` (paid storage per type, totals, count, insert, extract) for blocks
+  implementing `LibraryMember`. The Library Controller shows (click, random pick) any mod's `BookBlock` books.
+  Bookcases / Access Point / Player Storage Interface already answer every transport type's block capability.
+  `StorageBookBehaviours` is a `ConcurrentHashMap` (mods register from parallel common setup). Mowmaster/Dust (its
+  Book of Dust) is the first user.
 - **Shared with MowLib (0.0.4)**, moved there from this mod:
   - keys: activation (V, `IActivatable`: `ActivatableBook` books, the Atlas marking a block), place (G,
     `IKeyPlaceable`: every book item), pick up (H, `IPickupableBlock`: `PickupableBook` block entities), page keys for
@@ -226,7 +252,7 @@ Set up the same way as MowLib.
   - Data/asset files that differ: a copy at the same path under `versions/<v>/resources/`, which replaces the shared
     file in that version's jar (`processResources` in build.gradle). Shared resources are written for 26.3. Now:
     loot condition format (26.3: one `"condition": {"type": ...}`; 26.1: `"conditions": [{"condition": ...}]`) in the
-    six Library block loot tables, the three Atlas unlock loot modifiers and `atlas_village`. Change both copies together.
+    seven stone/deposit Library block loot tables (Access Point, Detector, Crafter, Requestor, Dispenser, both deposits), the three Atlas unlock loot modifiers and `atlas_village`. Change both copies together.
 - Every change must compile for every version. I build each version and paste errors. Look up the older version's
   API in NeoForge's `26.1.x` branch and the primers (`primers/26.2`, `26.3` say what changed since 26.1).
 
@@ -245,6 +271,9 @@ Set up the same way as MowLib.
 - Giving items to players: MowLib `StorageInteractions.giveToPlayer` (26.3's `placeItemBackInInventory` takes a
   `Prediction`; plain `Inventory#add` keeps leftovers when full, so items vanish).
 - Recipe JSON: ingredients are plain ids or `#tags`; results use `"id"`.
+- Tags live in `data/<namespace>/tags/<registry>/...` with the registry singular: `tags/block/mineable/pickaxe.json`,
+  `tags/item/...`. A file anywhere else (`tags/mineable/`, `tags/blocks/`) is ignored without a word: until zip 10 the
+  axe/pickaxe tags were at `tags/mineable/`, so no tool was right for the stone library blocks and they dropped nothing.
 - Config types are `LOCAL` / `SYNCED` on 26.3 (`COMMON` / `SERVER` on 26.1). `EntityType#is(tag)` and `EntityType.byString` are gone: use
     `BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type).is(tag)` and `.getOptional(Identifier)`.
 - Entities not added to a level have no ID; call `setId(-1)` (like spawner display mobs) before rendering or `die()`.
@@ -285,9 +314,11 @@ Set up the same way as MowLib.
 - A world can be loaded for real here too, for both versions: a NeoForge dedicated server (installer
   `--install-server`), with MowLib and this mod packed into jars the way the build does (the compiled classes,
   `src/main/resources`, `src/generated/resources`, `versions/<v>/resources`, and `src/main/templates`' mods.toml with
-  its `${...}` filled in from the root and `versions/<v>` gradle.properties). Start a fresh flat world, run `/reload`
-  and console commands (`setblock` dispensers and books with block entity data, power them, `data get` the results),
-  stop, and read the log for errors. That catches crashes while a world loads and tests server-side behaviour;
+  its `${...}` filled in from the root and `versions/<v>` gradle.properties). Start a fresh flat world
+  (`pause-when-empty-seconds=0` in server.properties: an empty server stops ticking the world after 60 seconds, while
+  console commands still run), run `/reload` and console commands (`setblock` dispensers, books, Bookcases with
+  `{books:{stacks:[...]}}` and libraries with block entity data, power them, `data get` the results, `/loot ... mine`
+  for drops, `execute if block ... #tag` for tags), stop, and read the log for errors. That catches crashes while a world loads and tests server-side behaviour;
   rendering, screens and HUDs still only run in game.
 - For simple model fixes (a missing `tintindex`, `#`, texture key), just tell me the line to change; only send a model
   file when the geometry changes.

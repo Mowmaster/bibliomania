@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.EssenceBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
 import com.mowmaster.bibliomania.Blocks.MobBook.MobBookActions;
 import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
@@ -134,7 +135,7 @@ public class EssenceBookBlock extends BookBlock
         // Sneaking: 10% of the stored mobs, rounded up (so always at least one)
         int count = player.isShiftKeyDown() ? (int) Math.ceil(contents.stored() * 0.1) : 1;
         Vec3 dropAt = Vec3.atCenterOf(pos).add(0, 0.2, 0);
-        int killed = MobBookActions.kill(level, contents.type().get(), contents.appearance(), count, player, dropAt, false);
+        int killed = BookSounds.quietly(BookSounds.woolUnder(level, pos), () -> MobBookActions.kill(level, contents.type().get(), contents.appearance(), count, player, dropAt, false));
         book.setContents(contents.withKilled(killed));
         book.markKilled();
     }

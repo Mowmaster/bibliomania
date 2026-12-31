@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.MobBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.mowlib.blockentity.CBSyncedBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Book.PickupableBook;
 import com.mowmaster.bibliomania.Blocks.libBlockEntityRegistry;
@@ -103,7 +104,7 @@ public class MobBookBlockEntity extends CBSyncedBlockEntity implements IMobBookD
         if (result.contents() == null) return; // nothing changed (almost every tick)
         // popResource drops an item in the block space with a little random spread, like a broken block's drops
         for (ItemStack stack : result.items()) Block.popResource(serverLevel, worldPosition, stack);
-        if (!result.items().isEmpty())
+        if (!result.items().isEmpty() && !BookSounds.woolUnder(serverLevel, worldPosition))
         {
             serverLevel.playSound(null, worldPosition, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 0.8f, 1.2f);
         }

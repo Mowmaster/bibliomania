@@ -31,7 +31,8 @@ public final class StorageBookBehaviours
 {
     private StorageBookBehaviours() {}
 
-    private static final Map<Identifier, StorageBookBehaviour> BEHAVIOURS = new HashMap<>();
+    // ConcurrentHashMap: safe when several mods register at once (common setup runs mods on several threads)
+    private static final Map<Identifier, StorageBookBehaviour> BEHAVIOURS = new java.util.concurrent.ConcurrentHashMap<>();
 
     // For any type without its own behaviour: fill from / empty into items that hold that type
     public static final StorageBookBehaviour GENERIC = new Generic();

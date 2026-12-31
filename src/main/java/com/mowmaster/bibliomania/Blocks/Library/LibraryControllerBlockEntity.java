@@ -14,7 +14,6 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
-import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.mowlib.tint.ITintHolder;
 import com.mowmaster.mowlib.tint.CBTintBlockEntity;
 import com.mowmaster.mowlib.tint.CBTintData;
@@ -294,12 +293,11 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         sync();
     }
 
-    // Every Bibliomania book item (the blocks that are books), for the random pick
+    // Every book item (the blocks that are books, BookBlock: Bibliomania's and other mods'), for the random pick
     public static List<Item> bookItems()
     {
         return BuiltInRegistries.ITEM.stream()
                 .filter(item -> item instanceof BlockItem blockItem && blockItem.getBlock() instanceof BookBlock)
-                .filter(item -> BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(BibliomaniaReferences.MODID))
                 .toList();
     }
 

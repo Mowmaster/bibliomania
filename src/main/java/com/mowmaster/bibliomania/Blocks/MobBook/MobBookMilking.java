@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.MobBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
@@ -112,7 +113,7 @@ public final class MobBookMilking
         }
         // Holder#value gives the SoundEvent inside; getValue looks one up by id (null if it doesn't exist)
         SoundEvent sound = milking.sound().map(Holder::value).orElse(BuiltInRegistries.SOUND_EVENT.getValue(DEFAULT_SOUND));
-        if (sound != null) level.playSound(null, pos, sound, SoundSource.PLAYERS, 1f, 1f);
+        if (sound != null) BookSounds.play(level, pos, sound, SoundSource.PLAYERS, 1f, 1f);
         return results;
     }
 }

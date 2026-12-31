@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Library;
 
+import com.mowmaster.bibliomania.api.BibliomaniaApi;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.bibliomania.ServerConfig;
 import com.mowmaster.mowlib.transport.TransportType;
@@ -120,11 +121,13 @@ public final class LibraryCosts
         return cost + cost * beyond * ServerConfig.libraryDistancePercent() / 100;
     }
 
-    // How much of a type is one unit: a bucket of fluid, 1000 FE; items and experience one each
+    // How much of a type is one unit: a bucket of fluid, 1000 FE; items and experience one each; another mod's type
+    // what it registered (BibliomaniaApi#registerCostUnit), else one each
     private static int unitSize(TransportType<?> type)
     {
         if (type == TransportTypes.FLUIDS.get() || type == TransportTypes.ENERGY.get()) return 1000;
-        return 1;
+        int registered = BibliomaniaApi.costUnit(type.getId());
+        return registered > 0 ? registered : 1;
     }
 
     private static long ceilDiv(long value, long by)
