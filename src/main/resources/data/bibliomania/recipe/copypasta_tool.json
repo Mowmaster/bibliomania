@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "#bibliomania:knives",
+    "minecraft:paper",
+    "minecraft:paper",
+    "minecraft:slime_ball"
+  ],
+  "result": {
+    "id": "bibliomania:copypasta_tool"
+  }
+}

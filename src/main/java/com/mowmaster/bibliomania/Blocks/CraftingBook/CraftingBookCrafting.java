@@ -1,5 +1,9 @@
 package com.mowmaster.bibliomania.Blocks.CraftingBook;
 
+import net.minecraft.resources.Identifier;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Comparator;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryControllerBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryDeposit;
@@ -106,20 +110,42 @@ public final class CraftingBookCrafting
         return grid;
     }
 
+    // The same in a library: a tag slot stands for the item of its tag that the library has most of (the tag's first
+    // item, as above, while it has none: the recipe still shows). One look per tag, so slots sharing a tag agree.
+    public static List<ItemStack> recipeGrid(CraftingContents contents, @Nullable LibraryControllerBlockEntity library)
+    {
+        List<ItemStack> grid = recipeGrid(contents);
+        if (library == null) return grid;
+        Map<Identifier, ItemStack> chosen = new HashMap<>();
+        for (CraftingContents.TagSlot tag : contents.tags())
+        {
+            ItemStack most = chosen.computeIfAbsent(tag.tag(), id -> library.mostOf(CraftingContents.tagKey(id)));
+            if (!most.isEmpty()) grid.set(tag.slot(), most);
+        }
+        return grid;
+    }
+
     // ---- The recipe ----
 
-    // A matched recipe: what it makes, and what it leaves in each of the 9 slots (EMPTY: nothing)
-    public record Match(ItemStack result, List<ItemStack> leftovers) {}
+    // A matched recipe: what it makes, what it leaves in each of the 9 slots (EMPTY: nothing), which recipe it is and
+    // how many recipes match the grid
+    public record Match(ItemStack result, List<ItemStack> leftovers, Identifier recipe, int recipes) {}
 
-    public static @Nullable Match match(ServerLevel level, List<ItemStack> grid)
+    // The grid's recipe: the picked one (`chosen`) if it still matches, else vanilla's own pick
+    public static @Nullable Match match(ServerLevel level, List<ItemStack> grid, Optional<Identifier> chosen)
     {
         // ofPositioned: the trimmed input plus where it starts (left, top) in the full grid
         CraftingInput.Positioned positioned = CraftingInput.ofPositioned(3, 3, grid);
         CraftingInput input = positioned.input();
         if (input.isEmpty()) return null;
-        Optional<RecipeHolder<CraftingRecipe>> found = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level);
+        List<RecipeHolder<CraftingRecipe>> found = recipesFor(level, input);
         if (found.isEmpty()) return null;
-        CraftingRecipe recipe = found.get().value();
+        RecipeHolder<CraftingRecipe> holder = found.getFirst();
+        for (RecipeHolder<CraftingRecipe> each : found)
+        {
+            if (chosen.isPresent() && each.id().identifier().equals(chosen.get())) holder = each;
+        }
+        CraftingRecipe recipe = holder.value();
         ItemStack result = recipe.assemble(input);
         if (result.isEmpty()) return null;
         NonNullList<ItemStack> remaining = recipe.getRemainingItems(input);
@@ -131,15 +157,48 @@ public final class CraftingBookCrafting
             int y = index / input.width() + positioned.top();
             leftovers.set(y * 3 + x, remaining.get(index));
         }
-        return new Match(result, leftovers);
+        return new Match(result, leftovers, holder.id().identifier(), found.size());
+    }
+
+    // Every crafting recipe the grid matches that makes something: vanilla's own pick first (what a crafting table
+    // makes), then the others by id, so the order is the same every time. recipeMap().getRecipesFor: every match, where
+    // getRecipeFor stops at the first.
+    public static List<RecipeHolder<CraftingRecipe>> recipesFor(ServerLevel level, CraftingInput input)
+    {
+        Optional<RecipeHolder<CraftingRecipe>> first = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level);
+        if (first.isEmpty()) return List.of();
+        List<RecipeHolder<CraftingRecipe>> found = new ArrayList<>();
+        found.add(first.get());
+        level.recipeAccess().recipeMap().getRecipesFor(RecipeType.CRAFTING, input, level)
+                .filter(holder -> !holder.id().equals(first.get().id()) && !holder.value().assemble(input).isEmpty())
+                .sorted(Comparator.comparing((RecipeHolder<CraftingRecipe> holder) -> holder.id().identifier().toString()))
+                .forEach(found::add);
+        return found;
+    }
+
+    // The contents set to the next (step 1) or previous (-1) recipe the grid matches; unchanged with fewer than two.
+    // The first (vanilla's pick) is kept as no pick, so the book follows vanilla if the recipes change.
+    public static CraftingContents cycleRecipe(ServerLevel level, CraftingContents contents, int step)
+    {
+        CraftingInput input = CraftingInput.ofPositioned(3, 3, recipeGrid(contents)).input();
+        if (input.isEmpty()) return contents;
+        List<RecipeHolder<CraftingRecipe>> found = recipesFor(level, input);
+        if (found.size() < 2) return contents;
+        int current = 0;
+        for (int index = 0; index < found.size(); index++)
+        {
+            if (contents.recipe().isPresent() && found.get(index).id().identifier().equals(contents.recipe().get())) current = index;
+        }
+        int next = Math.floorMod(current + step, found.size());
+        return contents.withRecipe(next == 0 ? Optional.empty() : Optional.of(found.get(next).id().identifier()));
     }
 
     // The contents with their result and craftable count worked out again (call after every change, on the server)
     public static CraftingContents refresh(ServerLevel level, CraftingContents contents)
     {
-        Match match = match(level, recipeGrid(contents));
-        if (match == null) return contents.withResult(ItemStack.EMPTY, 0);
-        return contents.withResult(match.result(), craftable(contents, match));
+        Match match = match(level, recipeGrid(contents), contents.recipe());
+        if (match == null) return contents.withResult(ItemStack.EMPTY, 0, 0);
+        return contents.withResult(match.result(), craftable(contents, match), match.recipes());
     }
 
     // How many times the grid can be crafted on its own (no library): the smallest of each used slot's supply
@@ -151,7 +210,7 @@ public final class CraftingBookCrafting
     // The same, counting what the library can top up with (a Crafting Book open on a Reading Lectern)
     public static int craftableWith(ServerLevel level, CraftingContents contents, @Nullable LibraryControllerBlockEntity library)
     {
-        Match match = match(level, recipeGrid(contents));
+        Match match = match(level, recipeGrid(contents, library), contents.recipe());
         return match == null ? 0 : craftable(contents, match, library);
     }
 
@@ -159,8 +218,24 @@ public final class CraftingBookCrafting
     {
         long count = MAX_COUNT;
         List<Shared> shared = new ArrayList<>();
+        Map<Identifier, ItemStack> chosen = new HashMap<>();
         for (int slot = 0; slot < CraftingContents.SIZE; slot++)
         {
+            Optional<Identifier> tag = contents.tag(slot);
+            if (tag.isPresent())
+            {
+                // A tag slot has none of its own: only a library supplies it, with the tag's item it has most of
+                // (shared with every other slot using that item)
+                ItemStack most = library == null ? ItemStack.EMPTY
+                        : chosen.computeIfAbsent(tag.get(), id -> library.mostOf(CraftingContents.tagKey(id)));
+                if (most.isEmpty())
+                {
+                    count = 0;
+                    continue;
+                }
+                share(shared, most, true, 0);
+                continue;
+            }
             ItemStack one = contents.one(slot);
             if (one.isEmpty()) continue;
             if (!fluidBucket(one).isEmpty())
@@ -188,17 +263,7 @@ public final class CraftingBookCrafting
             // in the library are 10 crafts, not 82). Stackables and containers (buckets, bottles) match exactly; tools as any
             // one of that tool (LibraryDeposit#matches: any wear, enchanted or not).
             boolean exact = one.getMaxStackSize() > 1 || !leftover.isEmpty() || LibraryDeposit.isFluidBucket(one);
-            Shared group = null;
-            for (Shared each : shared)
-            {
-                if (each.exact() == exact && LibraryDeposit.matches(ItemResource.of(one), each.item(), exact)) group = each;
-            }
-            if (group == null)
-            {
-                group = new Shared(one, exact, new ArrayList<>());
-                shared.add(group);
-            }
-            group.own().add(own);
+            share(shared, one, exact, own);
         }
         for (Shared group : shared)
         {
@@ -209,6 +274,22 @@ public final class CraftingBookCrafting
 
     // Slots using one item (a record: a small value class with its fields, constructor and getters written by Java)
     private record Shared(ItemStack item, boolean exact, List<Long> own) {}
+
+    // Adds a slot (its own supply `own`) to the group using its item, starting one if there's none yet
+    private static void share(List<Shared> shared, ItemStack one, boolean exact, long own)
+    {
+        Shared group = null;
+        for (Shared each : shared)
+        {
+            if (each.exact() == exact && LibraryDeposit.matches(ItemResource.of(one), each.item(), exact)) group = each;
+        }
+        if (group == null)
+        {
+            group = new Shared(one, exact, new ArrayList<>());
+            shared.add(group);
+        }
+        group.own().add(own);
+    }
 
     // The most crafts (at most `max`) when each slot first uses its own supply and then takes one from the shared
     // `library` amount per craft: c crafts need the sum of (c - own) over the slots that have run out. Binary search:
@@ -303,12 +384,16 @@ public final class CraftingBookCrafting
     // The returned contents haven't been refreshed: the caller saves them through its usual setter, which does.
     public static @Nullable Crafted craft(ServerLevel level, CraftingContents contents, @Nullable LibraryControllerBlockEntity library, BlockPos at)
     {
-        Match match = match(level, recipeGrid(contents));
+        // Tag slots hold nothing: only a library can fill them
+        if (library == null && !contents.tags().isEmpty()) return null;
+        List<ItemStack> grid = recipeGrid(contents, library);
+        Match match = match(level, grid, contents.recipe());
         if (match == null) return null;
         // Books of Fluids first: each in a root transaction of its own, before the library's (below) opens
         CraftingContents after = contents;
         for (int slot = 0; slot < CraftingContents.SIZE; slot++)
         {
+            if (contents.isTag(slot)) continue;
             ItemStack one = contents.one(slot);
             if (one.isEmpty() || fluidBucket(one).isEmpty()) continue;
             after = after.withSlot(slot, ItemResource.of(drained(one)), contents.amount(slot));
@@ -319,6 +404,16 @@ public final class CraftingBookCrafting
         {
             for (int slot = 0; slot < CraftingContents.SIZE; slot++)
             {
+                // A tag slot: one of the library's most plentiful item of the tag (what the recipe was matched with);
+                // anything the recipe leaves goes out with the result (to the library)
+                if (contents.isTag(slot))
+                {
+                    ItemStack used = grid.get(slot);
+                    if (used.isEmpty() || LibraryDeposit.take(library, used, 1, true, at, transaction).isEmpty()) return null;
+                    ItemStack left = match.leftovers().get(slot);
+                    if (!left.isEmpty()) leftovers.add(left.copy());
+                    continue;
+                }
                 ItemStack one = contents.one(slot);
                 if (one.isEmpty() || !fluidBucket(one).isEmpty()) continue;
                 ItemStack leftover = match.leftovers().get(slot);

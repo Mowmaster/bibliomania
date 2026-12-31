@@ -1,5 +1,11 @@
 package com.mowmaster.bibliomania.Blocks.CardCatalog;
 
+import java.util.UUID;
+import java.util.Optional;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.Identifier;
+import com.mowmaster.bibliomania.Blocks.Library.LibraryDeposit;
 import com.mowmaster.mowlib.blockentity.CBSyncedBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryControllerBlockEntity;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryLink;
@@ -39,6 +45,8 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
     private static final String TAG_DRAWERS = "drawers";
     private static final String TAG_MISSING = "missing";
     private static final String TAG_STOCK = "stock";
+    private static final String TAG_AUTO_FILL = "auto_fill";
+    private static final String TAG_AUTO_FILL_BOOK = "auto_fill_book";
 
     private final DrawerEntry[] drawers = new DrawerEntry[MAX_DRAWERS];
     // Bit n: drawer n's item or book isn't in the library
@@ -46,6 +54,10 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
     // Each drawer's stock in the library, worked out with the check below and synced (the reading HUD's label shows the
     // hovered drawer's): an item drawer's count, a type drawer's amount; -1 for book and trade drawers (or unknown)
     private final long[] stock = new long[MAX_DRAWERS];
+    // Filling itself (CatalogAutoFill): items new to the library get its first empty drawer; with a book type, new books
+    // of that type instead (the book item's id)
+    private boolean autoFill;
+    private Optional<Identifier> autoFillBook = Optional.empty();
     private final CBTintData tints;
     private final LibraryLink libraryLink = new LibraryLink(this::sync);
 
@@ -80,6 +92,96 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
     public boolean isMissing(int drawer)
     {
         return (missing & (1 << drawer)) != 0;
+    }
+
+    // ---- Filling drawers ----
+
+    // Fills the empty drawers, in order, with `items` (one drawer each, passing over items a drawer here already shows,
+    // item-like); returns how many it set
+    public int fillEmpty(List<ItemStack> items)
+    {
+        int set = 0;
+        java.util.Iterator<ItemStack> next = items.iterator();
+        for (int drawer = 0; drawer < size() && next.hasNext(); drawer++)
+        {
+            if (drawers[drawer] != null) continue;
+            ItemStack item = ItemStack.EMPTY;
+            while (next.hasNext() && item.isEmpty())
+            {
+                ItemStack candidate = next.next();
+                if (!candidate.isEmpty() && !shows(candidate)) item = candidate;
+            }
+            if (item.isEmpty()) break;
+            drawers[drawer] = DrawerEntry.ofItem(item);
+            set++;
+        }
+        if (set > 0) changedDrawers();
+        return set;
+    }
+
+    // Puts the entry in the first empty drawer; false if there's none
+    public boolean fillFirstEmpty(DrawerEntry entry)
+    {
+        int drawer = firstEmpty();
+        if (drawer < 0) return false;
+        drawers[drawer] = entry;
+        changedDrawers();
+        return true;
+    }
+
+    // The first empty drawer, or -1
+    public int firstEmpty()
+    {
+        for (int drawer = 0; drawer < size(); drawer++) if (drawers[drawer] == null) return drawer;
+        return -1;
+    }
+
+    // Whether an item drawer here shows the item (item-like: a tool at any wear or enchantments)
+    public boolean shows(ItemStack item)
+    {
+        for (int drawer = 0; drawer < size(); drawer++)
+        {
+            DrawerEntry entry = drawers[drawer];
+            if (entry != null && entry.kind() == DrawerEntry.Kind.ITEM && LibraryDeposit.matches(ItemResource.of(item), entry.icon(), false)) return true;
+        }
+        return false;
+    }
+
+    // Whether a drawer here is for the book with this id
+    public boolean showsBook(UUID book)
+    {
+        for (int drawer = 0; drawer < size(); drawer++)
+        {
+            DrawerEntry entry = drawers[drawer];
+            if (entry != null && entry.book().filter(book::equals).isPresent()) return true;
+        }
+        return false;
+    }
+
+    private void changedDrawers()
+    {
+        if (level instanceof ServerLevel serverLevel) check(serverLevel);
+        sync();
+    }
+
+    // ---- Filling itself (CatalogAutoFill) ----
+
+    public boolean autoFills()
+    {
+        return autoFill;
+    }
+
+    // The book type it fills with (a book item's id), or empty: new items
+    public Optional<Identifier> autoFillBook()
+    {
+        return autoFillBook;
+    }
+
+    public void setAutoFill(boolean on, Optional<Identifier> book)
+    {
+        autoFill = on;
+        autoFillBook = on ? book : Optional.empty();
+        sync();
     }
 
     // How much of the drawer's item (or type) the library holds, as last checked; -1 if it doesn't count one
@@ -183,6 +285,8 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
         }
         output.store(TAG_DRAWERS, DrawerEntry.Slot.CODEC.listOf(), set);
         output.putInt(TAG_MISSING, missing);
+        output.putBoolean(TAG_AUTO_FILL, autoFill);
+        autoFillBook.ifPresent(book -> output.store(TAG_AUTO_FILL_BOOK, Identifier.CODEC, book));
         // A list of longs (Codec.LONG.listOf()): the stock, for clients
         output.store(TAG_STOCK, com.mojang.serialization.Codec.LONG.listOf(), java.util.Arrays.stream(stock).boxed().toList());
         tints.save(output);
@@ -200,6 +304,8 @@ public class CardCatalogBlockEntity extends CBSyncedBlockEntity implements ITint
             if (slot.drawer() >= 0 && slot.drawer() < MAX_DRAWERS) drawers[slot.drawer()] = slot.entry();
         }
         missing = input.getIntOr(TAG_MISSING, 0);
+        autoFill = input.getBooleanOr(TAG_AUTO_FILL, false);
+        autoFillBook = input.read(TAG_AUTO_FILL_BOOK, Identifier.CODEC);
         java.util.Arrays.fill(stock, -1);
         List<Long> savedStock = input.read(TAG_STOCK, com.mojang.serialization.Codec.LONG.listOf()).orElse(List.of());
         for (int drawer = 0; drawer < Math.min(MAX_DRAWERS, savedStock.size()); drawer++) stock[drawer] = savedStock.get(drawer);

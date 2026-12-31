@@ -92,6 +92,14 @@ public final class CompactReadings
                 rows.add(ReadingLabel.Row.text(hud("catalog_stock", amount)));
             }
         }
+        // Filling itself (the CopyPasta Tool, CatalogAutoFill): with new items, or new books of one type
+        if (catalog.autoFills())
+        {
+            Component what = catalog.autoFillBook()
+                    .map(id -> new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(id)).getHoverName())
+                    .orElse(hud("catalog_auto_fill_items"));
+            rows.add(ReadingLabel.Row.text(hud("catalog_auto_fill", what)));
+        }
         return label(context.state(), rows);
     }
 

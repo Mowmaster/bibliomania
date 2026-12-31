@@ -91,6 +91,28 @@
     {
       "type": "idle",
       "ticks": 110
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.6"
+      },
+      "ticks": 150
+    },
+    {
+      "type": "idle",
+      "ticks": 150
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.books.crafting_book.7"
+      },
+      "ticks": 140
+    },
+    {
+      "type": "idle",
+      "ticks": 140
     }
   ]
 }

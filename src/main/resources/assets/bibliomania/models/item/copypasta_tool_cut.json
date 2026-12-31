@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "bibliomania:item/copypasta_tool_cut"
+  }
+}

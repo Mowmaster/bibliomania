@@ -1,5 +1,7 @@
 package com.mowmaster.bibliomania.Blocks.CraftingBook;
 
+import net.minecraft.resources.Identifier;
+import com.mowmaster.mowlib.items.filters.TagGetterItem;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.bibliomania.Blocks.Bookcase.ShelvedBook;
 import com.mowmaster.bibliomania.Items.DataComponentRegistry;
@@ -89,6 +91,18 @@ public class CraftingBookItem extends BlockItem implements ShelvedBook, IPageabl
         if (action != ClickAction.SECONDARY) return false;
         CraftingContents contents = contents(self);
         int slot = contents.selected();
+        // MowLib's Tag Getter: the selected slot stands for its tag (not while the slot holds items: take them out first)
+        if (other.getItem() instanceof TagGetterItem)
+        {
+            CraftingContents tagged = contents.amount(slot) > 0 ? null : withTagFrom(contents, slot, other);
+            if (tagged == null) InventoryClicks.playFail(player);
+            else
+            {
+                setContents(self, tagged, player.level());
+                InventoryClicks.playInsert(player);
+            }
+            return true;
+        }
         if (!other.isEmpty())
         {
             ItemResource resource = ItemResource.of(other);
@@ -151,6 +165,18 @@ public class CraftingBookItem extends BlockItem implements ShelvedBook, IPageabl
         for (Component line : lines(stack)) tooltip.accept(line);
     }
 
+    // MowLib's Tag Getter on a slot: the slot stands for the getter's selected item tag from now on (a tag with no items
+    // in it, a block tag, won't do); a getter with no tag selected turns a tag slot back into an empty one. Returns the
+    // changed contents, or null if it changes nothing. A slot made a tag slot loses its items: the caller takes them out
+    // (and gives them back) first.
+    public static @Nullable CraftingContents withTagFrom(CraftingContents contents, int slot, ItemStack getter)
+    {
+        Optional<Identifier> tag = TagGetterItem.selectedTag(getter);
+        if (tag.isPresent() && !CraftingContents.firstOf(tag.get()).isEmpty()) return contents.withTag(slot, tag.get());
+        if (contents.isTag(slot)) return contents.withTag(slot, null);
+        return null;
+    }
+
     // "Makes: 4 Oak Planks (48 can be made)" or "Empty: put a recipe in it"
     public static List<Component> lines(ItemStack stack)
     {
@@ -164,12 +190,18 @@ public class CraftingBookItem extends BlockItem implements ShelvedBook, IPageabl
         ItemStack result = contents.resultStack();
         if (result.isEmpty()) lines.add(tip("crafting_no_recipe").withStyle(ChatFormatting.GRAY));
         else lines.add(tip("crafting_makes", result.getCount(), result.getHoverName(), contents.craftableItems()).withStyle(ChatFormatting.WHITE));
+        // More than one recipe makes something from this grid: picked on the placed book
+        if (contents.hasRecipeChoice()) lines.add(tip("crafting_recipes", contents.recipes()).withStyle(ChatFormatting.GOLD));
+        // Tag slots: "Slot 2: any #minecraft:planks"
+        for (CraftingContents.TagSlot tag : contents.tags()) lines.add(slotLine(contents, tag.slot()).copy().withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
     // "Slot 5: 12 Oak Planks" or "Slot 5: Empty"
     public static Component slotLine(CraftingContents contents, int slot)
     {
+        Optional<Identifier> tag = contents.tag(slot);
+        if (tag.isPresent()) return tip("crafting_slot_tag", slot + 1, "#" + tag.get());
         ResourceStack<ItemResource> stack = contents.slot(slot);
         if (stack.isEmpty()) return tip("crafting_slot_empty", slot + 1);
         return tip("crafting_slot", slot + 1, stack.amount(), stack.resource().toStack(1).getHoverName());

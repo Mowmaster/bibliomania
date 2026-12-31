@@ -79,6 +79,11 @@ public class DataComponentRegistry
 
     // A book's id, given when a Card Catalog drawer is set to it (so the drawer finds that one book on the shelves).
     // UUIDUtil: vanilla's codecs for UUIDs.
+    // The CopyPasta Tool's copied Card Catalog drawer (CopyPastaToolItem)
+    public static final Supplier<DataComponentType<com.mowmaster.bibliomania.Blocks.CardCatalog.DrawerEntry>> CLIPBOARD = COMPONENTS.registerComponentType(
+            "clipboard", builder -> builder.persistent(com.mowmaster.bibliomania.Blocks.CardCatalog.DrawerEntry.CODEC)
+                    .networkSynchronized(ByteBufCodecs.fromCodecWithRegistries(com.mowmaster.bibliomania.Blocks.CardCatalog.DrawerEntry.CODEC)));
+
     public static final Supplier<DataComponentType<UUID>> BOOK_ID = COMPONENTS.registerComponentType(
             "book_id", builder -> builder.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
 

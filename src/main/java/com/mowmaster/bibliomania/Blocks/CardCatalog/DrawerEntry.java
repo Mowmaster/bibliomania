@@ -105,6 +105,33 @@ public record DrawerEntry(Kind kind, ItemStack icon, ItemStack badge, Optional<U
                 .apply(instance, Slot::new));
     }
 
+    // Equal when they show the same thing. A record's own equals compares each field with equals, and ItemStack doesn't
+    // have one (two stacks are only equal if they're the same object), so the stacks are compared by item, count and
+    // components instead, as vanilla does for its components that hold stacks (BundleContents). Matters now that an
+    // entry is also an item component (the CopyPasta Tool's bibliomania:clipboard): copies sent over the network or
+    // loaded from disk must still count as the same.
+    @Override
+    public boolean equals(Object other)
+    {
+        return this == other || other instanceof DrawerEntry entry && kind == entry.kind && trade == entry.trade && tint == entry.tint
+                && ItemStack.matches(icon, entry.icon) && ItemStack.matches(badge, entry.badge) && book.equals(entry.book)
+                && title.equals(entry.title) && subject.equals(entry.subject) && typeId.equals(entry.typeId) && fluid.equals(entry.fluid);
+    }
+
+    @Override
+    public int hashCode()
+    {
+        return java.util.Objects.hash(kind, ItemStack.hashItemAndComponents(icon), ItemStack.hashItemAndComponents(badge), book, trade,
+                title, subject, tint, typeId, fluid);
+    }
+
+    // An item drawer for this item (one of it, its look only), whatever the item is (a book stored in a book stays an
+    // item here: no book id is given)
+    public static DrawerEntry ofItem(ItemStack icon)
+    {
+        return item(icon.copyWithCount(1));
+    }
+
     private static DrawerEntry item(ItemStack icon)
     {
         return new DrawerEntry(Kind.ITEM, icon, ItemStack.EMPTY, Optional.empty(), 0, Optional.empty(), Optional.empty(), -1,

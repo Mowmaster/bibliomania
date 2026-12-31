@@ -597,7 +597,7 @@ public class ReadingLecternBlockEntity extends CBSyncedBlockEntity implements IT
                     newShown = makes.copyWithCount(1);
                     newAmount = makes.getCount();
                     int craftable = CraftingBookCrafting.craftableWith(level, crafting, library);
-                    newBook.set(DataComponentRegistry.CRAFTING_CONTENTS.get(), crafting.withResult(makes, craftable));
+                    newBook.set(DataComponentRegistry.CRAFTING_CONTENTS.get(), crafting.withResult(makes, craftable, crafting.recipes()));
                 }
             }
             else if (newBook.getItem() instanceof IPagedStorageItem paged)

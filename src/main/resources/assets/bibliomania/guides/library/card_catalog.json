@@ -137,6 +137,17 @@
     {
       "type": "idle",
       "ticks": 100
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.library.card_catalog.6"
+      },
+      "ticks": 130
+    },
+    {
+      "type": "idle",
+      "ticks": 130
     }
   ]
 }

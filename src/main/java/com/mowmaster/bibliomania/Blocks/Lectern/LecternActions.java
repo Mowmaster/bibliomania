@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Lectern;
 
+import com.mowmaster.mowlib.items.filters.TagGetterItem;
 import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import net.minecraft.network.chat.Component;
@@ -219,6 +220,18 @@ public final class LecternActions
     {
         if (held.isEmpty()) return false;
         CraftingContents contents = CraftingBookItem.contents(book);
+        // MowLib's Tag Getter: the selected slot stands for its tag (what the slot held comes back)
+        if (held.getItem() instanceof TagGetterItem)
+        {
+            int slot = contents.selected();
+            CraftingContents tagged = CraftingBookItem.withTagFrom(contents, slot, held);
+            if (tagged == null) return false;
+            CraftingContents.Extracted out = contents.extract(slot, Integer.MAX_VALUE);
+            if (!out.stack().isEmpty()) StorageInteractions.giveToPlayer(player, out.stack());
+            CraftingBookItem.setContents(book, CraftingBookItem.withTagFrom(out.contents(), slot, held), level);
+            player.sendOverlayMessage(CraftingBookItem.slotLine(CraftingBookItem.contents(book), slot));
+            return true;
+        }
         CraftingContents.Inserted inserted = contents.insert(contents.selected(), ItemResource.of(held), player.isShiftKeyDown() ? held.getCount() : 1);
         if (inserted.count() <= 0) return false;
         CraftingBookItem.setContents(book, inserted.contents(), level);

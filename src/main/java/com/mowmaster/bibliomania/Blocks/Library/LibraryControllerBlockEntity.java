@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Library;
 
+import com.mowmaster.bibliomania.Blocks.CardCatalog.CatalogAutoFill;
 import com.mowmaster.mowlib.blockentity.CBSyncedBlockEntity;
 import com.mowmaster.mowlib.transport.ItemTransportStorage;
 import net.minecraft.world.entity.player.Player;
@@ -418,6 +419,48 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
         return total;
     }
 
+    // Every kind of item the library holds (components and all), for CatalogAutoFill
+    public Set<ItemResource> itemKinds()
+    {
+        Set<ItemResource> kinds = new java.util.HashSet<>();
+        for (ResourceHandler<ItemResource> items : itemHandlers(true))
+        {
+            for (int index = 0; index < items.size(); index++)
+            {
+                ItemResource resource = items.getResource(index);
+                if (!resource.isEmpty() && items.getAmountAsLong(index) > 0) kinds.add(resource);
+            }
+        }
+        return kinds;
+    }
+
+    // The item of `tag` the library holds most of (one of it, components and all), or EMPTY if it has none: what a
+    // Crafting Book's tag slot crafts with (CraftingBookCrafting)
+    public ItemStack mostOf(net.minecraft.tags.TagKey<Item> tag)
+    {
+        // LinkedHashMap: totals per kind of item, kept in the order they're first found (ties go to the first found)
+        java.util.Map<ItemResource, Long> totals = new java.util.LinkedHashMap<>();
+        for (ResourceHandler<ItemResource> items : itemHandlers(true))
+        {
+            for (int index = 0; index < items.size(); index++)
+            {
+                ItemResource resource = items.getResource(index);
+                if (!resource.isEmpty() && resource.typeHolder().is(tag)) totals.merge(resource, items.getAmountAsLong(index), Long::sum);
+            }
+        }
+        ItemResource most = null;
+        long mostAmount = 0;
+        for (java.util.Map.Entry<ItemResource, Long> entry : totals.entrySet())
+        {
+            if (entry.getValue() > mostAmount)
+            {
+                most = entry.getKey();
+                mostAmount = entry.getValue();
+            }
+        }
+        return most == null ? ItemStack.EMPTY : most.toStack(1);
+    }
+
     // How many items count as `item` in the whole library: exact, the same components; fuzzy, at any damage
     // (LibraryDeposit#matches)
     public long countMatching(ItemStack item, boolean exact)
@@ -809,7 +852,11 @@ public class LibraryControllerBlockEntity extends CBSyncedBlockEntity implements
     public void serverTick(ServerLevel level)
     {
         if (level.getGameTime() >= nextScan) scan(level);
+        CatalogAutoFill.tick(level, this);
     }
+
+    // What CatalogAutoFill saw at its last look (only while the server runs: not saved)
+    public final CatalogAutoFill.Memory autoFillMemory = new CatalogAutoFill.Memory();
 
     public void scan(ServerLevel level)
     {

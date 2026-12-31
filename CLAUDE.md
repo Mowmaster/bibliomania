@@ -38,6 +38,16 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   are the same item stay in the slot, others go to the player. On a Reading Lectern (`LecternActions`): the result
   spins above (the craftable count on the lectern's copy includes the library: `craftableWith`), left-click crafts to the player, a redstone pulse crafts into the library; the library tops up last
   items, refills used-up buckets/bottles (or the craft fails) and replaces used-up tools with similar ones.
+  Tag slots: MowLib's Tag Getter (`TagGetterItem.selectedTag`) on a slot (cursor on the item, a placed cell, a lectern's
+  selected slot) makes it stand for an item tag (`CraftingContents.TagSlot`, sparse `tags` list; a tag slot holds no
+  items; left-click / the getter without a tag clears it). Shown and matched as the tag's first item (`firstOf`, drawn
+  with a small Tag Getter in the cell's corner); in a library every slot of that tag uses the item the library holds
+  most of (`LibraryControllerBlockEntity#mostOf`, `CraftingBookCrafting.recipeGrid`), so tag slots only craft from a
+  library (lectern, Storage Crafter). Recipe choice: when several recipes fit the grid (`recipesFor`: vanilla's pick
+  first, then the rest by id) the book keeps `recipes` (the count) and `recipe` (the chosen id; empty = vanilla's
+  pick); the placed book's result slot turns gold and arrows under it (`CraftingBookBlock.RECIPE_BACK` /
+  `RECIPE_FORWARD`) pick another (`cycleRecipe`). The placed book has no corner page arrows (its models parent the
+  Mass Books' arrowless `grass_mass_book/thickness_N`).
   Books of Fluids with >= 1000 mB count as their bucket here and in any crafting grid (`FluidBookCraftingRecipe`,
   `bibliomania:fluid_book_crafting`): the book stays, 1000 mB emptier.
 - **Atlas** (`Atlas/`, handheld): while carried, a live map in the top right (`ClientSide/AtlasHud`), uncovered
@@ -159,6 +169,20 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   Card Catalog drawers count the library's stock in their 2-second check (`CardCatalogBlockEntity#stock`, synced): the
   hovered drawer's label shows it. A Reading Lectern showing items: empty-hand right-click says the item and stock
   over the hotbar (`LecternActions.tellStock`); compact mode shows the item and amount (a type drawer's in its unit).
+  Card Catalog filling: a storage book of items right-clicked on an empty drawer sets all the empty drawers, in order,
+  to its items page by page (a Mass Book: its variants), skipping items a drawer already shows
+  (`CardCatalogBlockEntity#fillEmpty`; sneaking sets just the clicked drawer, as before). The CopyPasta Tool
+  (`Items/CopyPastaToolItem`, knife + 2 paper + slime ball, in `LibraryToolEvents`): right-click copies a drawer's
+  `DrawerEntry` onto the tool (`bibliomania:clipboard`), right-click another drawer pastes it; the activation key
+  switches to Cut / Paste (`mowlib:activated`, own item model): cutting empties the drawer, pasting onto an empty
+  drawer empties the tool, onto a set one swaps. Sneak + right-click the air forgets the copy. Sneak + right-click a
+  catalog switches it to filling itself (`CatalogAutoFill`, run from the controller's tick every 40 ticks: item kinds
+  new to the library since the last look, and in no drawer of the library's catalogs, get the first empty drawer of
+  the first such catalog; with a non-storage book in the offhand when switched on, new books of that type on the
+  library's shelves get BOOK drawers instead, given a `book_id` if they have none). What it saw last is kept on the
+  controller only while the server runs (the first look after loading only takes note). Saved on the catalog
+  (`auto_fill`, `auto_fill_book`), shown on its HUD label. `CardCatalogEvents` leaves tools' sneak-clicks alone.
+  `DrawerEntry` compares its stacks by content (own `equals` / `hashCode`), as it's an item component now too.
   A lectern remembers the book page it shows (`Anchor`, by Bookcase, slot and book page) so pages appearing before it
   (stored items, craft results) don't move it; turning a page clears it. Card Catalog: a Crafting Book's drawer shows
   its result with a crafting table badge.
@@ -318,7 +342,8 @@ Set up the same way as MowLib.
   (`pause-when-empty-seconds=0` in server.properties: an empty server stops ticking the world after 60 seconds, while
   console commands still run), run `/reload` and console commands (`setblock` dispensers, books, Bookcases with
   `{books:{stacks:[...]}}` and libraries with block entity data, power them, `data get` the results, `/loot ... mine`
-  for drops, `execute if block ... #tag` for tags), stop, and read the log for errors. That catches crashes while a world loads and tests server-side behaviour;
+  for drops, `execute if block ... #tag` for tags), stop, and read the log for errors. A test data pack (an extra
+  recipe, say) copied into `world/datapacks/` before the first start loads by itself. That catches crashes while a world loads and tests server-side behaviour;
   rendering, screens and HUDs still only run in game.
 - For simple model fixes (a missing `tintindex`, `#`, texture key), just tell me the line to change; only send a model
   file when the geometry changes.

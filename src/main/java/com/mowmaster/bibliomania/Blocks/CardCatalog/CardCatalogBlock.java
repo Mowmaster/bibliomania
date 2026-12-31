@@ -1,5 +1,12 @@
 package com.mowmaster.bibliomania.Blocks.CardCatalog;
 
+import java.util.List;
+import java.util.ArrayList;
+import net.neoforged.neoforge.transfer.resource.ResourceStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import com.mowmaster.mowlib.paging.PagedContents;
+import com.mowmaster.mowlib.paging.IPagedStorageItem;
+import com.mowmaster.bibliomania.Blocks.MassBook.MassBookItem;
 import com.mowmaster.mowlib.block.HorizontalFacing;
 import com.mowmaster.bibliomania.Blocks.Library.LibraryCosts;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
@@ -213,6 +220,28 @@ public class CardCatalogBlock extends Block implements IColorableBlock
             return tryDyeBlock(stack, state, level, pos, player, hitResult);
         }
         if (drawer < 0) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        // A storage book of items on an empty drawer (not sneaking): all the empty drawers, in order, get the book's items,
+        // page by page (a Mass Book: its variants), passing over items a drawer already shows. Sneaking sets just the
+        // clicked drawer, as with any item; on a set drawer it opens or closes it, as anything held does.
+        List<ItemStack> bookItems = entry == null && !player.isShiftKeyDown() ? storageBookItems(stack) : null;
+        if (bookItems != null)
+        {
+            if (catalog.isLocked()) return locked(level, player);
+            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            int set = catalog.fillEmpty(bookItems);
+            String key = "message." + BibliomaniaReferences.MODID + ".catalog.";
+            if (set > 0)
+            {
+                level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1f, 1f);
+                player.sendOverlayMessage(Component.translatable(key + "filled", set));
+            }
+            else
+            {
+                level.playSound(null, pos, SoundEvents.BUNDLE_INSERT_FAIL, SoundSource.BLOCKS, 0.8f, 1f);
+                player.sendOverlayMessage(Component.translatable(key + "nothing_new"));
+            }
+            return InteractionResult.SUCCESS;
+        }
         // An empty drawer: set it from what's held
         if (entry == null)
         {
@@ -267,6 +296,43 @@ public class CardCatalogBlock extends Block implements IColorableBlock
             return InteractionResult.SUCCESS;
         }
         return toggle(state, level, pos, catalog, drawer);
+    }
+
+    // The items in a storage book of items, in order (paged books page by page, a Mass Book its variants), or null for
+    // anything that isn't one
+    private static @Nullable List<ItemStack> storageBookItems(ItemStack stack)
+    {
+        List<ItemStack> items = new ArrayList<>();
+        if (stack.getItem() instanceof IPagedStorageItem paged)
+        {
+            PagedContents contents = paged.contents(stack);
+            for (int page = 0; page < contents.pages(); page++)
+            {
+                ResourceStack<ItemResource> on = contents.stack(page);
+                if (!on.isEmpty()) items.add(on.resource().toStack(1));
+            }
+            return items;
+        }
+        if (stack.getItem() instanceof MassBookItem)
+        {
+            for (ResourceStack<ItemResource> variant : MassBookItem.contents(stack).stacks())
+            {
+                if (!variant.isEmpty()) items.add(variant.resource().toStack(1));
+            }
+            return items;
+        }
+        return null;
+    }
+
+    // Closes the catalog's open drawer if it's this one (before it's changed or cleared by something else)
+    public static void closeIfOpen(ServerLevel level, BlockPos pos, int drawer)
+    {
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof CardCatalogBlock && state.getValue(OPEN) == drawer + 1
+                && level.getBlockEntity(pos) instanceof CardCatalogBlockEntity catalog)
+        {
+            close(level, pos, state, catalog);
+        }
     }
 
     private static InteractionResult locked(Level level, Player player)

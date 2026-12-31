@@ -27,6 +27,6 @@ public final class LibraryToolEvents
     {
         Item held = stack.getItem();
         return held instanceof LibraryQuillItem || held instanceof LibrarySealItem || held instanceof BoneFolderItem
-                || held instanceof PriorityScrollItem || held instanceof RedstoneControllerItem;
+                || held instanceof PriorityScrollItem || held instanceof RedstoneControllerItem || held instanceof CopyPastaToolItem;
     }
 }

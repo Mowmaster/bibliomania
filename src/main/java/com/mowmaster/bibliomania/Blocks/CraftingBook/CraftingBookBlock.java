@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.CraftingBook;
 
+import com.mowmaster.mowlib.items.filters.TagGetterItem;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
 import com.mowmaster.bibliomania.Blocks.Book.PickupableBook;
 import com.mowmaster.mowlib.block.HorizontalFacing;
@@ -24,16 +25,20 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.jetbrains.annotations.NotNull;
 
-// The Crafting Book placed: a 3x3 grid on the left page, what it makes on the right.
-// - right-click a grid cell with an item: it goes into that cell (up to a stack); anywhere else on the book: into the
-//   selected cell (the corner arrows / page keys move the selection)
-// - left-click a grid cell: takes 1 out (sneak: all of it)
+// The Crafting Book placed: a 3x3 grid on the left page, what it makes on the right. Every cell shows, so there are no
+// page arrows: the page keys still move the selected cell.
+// - right-click a grid cell with an item: one goes into that cell (sneaking: the held stack); anywhere else on the
+//   book: into the selected cell
+// - right-click a cell with MowLib's Tag Getter: the cell stands for its selected item tag (what it held comes back);
+//   with no tag selected, a tag cell goes back to an empty one. A tag cell shows the tag's first item with a Tag Getter
+//   in its corner; only a library (lectern, Storage Crafter) can supply it.
+// - when more than one recipe matches the grid, the result slot is gold and arrows under it pick another (right-click)
+// - left-click a grid cell: takes 1 out (sneak: all of it); a tag cell goes back to an empty one
 // - left-click the right page: crafts once (sneaking: up to a stack of the result), using the book's items (never the last of a stackable item); the result and
 //   anything the recipe leaves (empty buckets...) go to the player
 // - sneak + right-click with an empty hand: picks it up, contents and all
 public class CraftingBookBlock extends BookBlock
 {
-    private static final PageArrows ARROWS = PageArrows.BOOK_CORNERS;
     public static final int OUTPUT = 9;
 
     // In the north-facing model's pixels: the grid's cells on the left page (columns left to right, rows away from the
@@ -41,6 +46,10 @@ public class CraftingBookBlock extends BookBlock
     public static final float[] CELL_X = {0f, 2.5f, 5f, 7.5f};
     public static final float[] CELL_Z = {2f, 5f, 8f, 11f};
     public static final CBPixelBox OUTPUT_BOX = new CBPixelBox(8.5, 0, 2, 16, 16, 11);
+    // Under the result on the right page: the arrows to the previous and next of the recipes the grid matches (only
+    // drawn, and only clicked, while more than one does)
+    public static final CBPixelBox RECIPE_BACK = new CBPixelBox(9, 0, 11.75, 11.75, 16, 14.5);
+    public static final CBPixelBox RECIPE_FORWARD = new CBPixelBox(12.75, 0, 11.75, 15.5, 16, 14.5);
     // The top of the pages for each THICKNESS (from the models), where the items lie
     public static final float[] PAGE_TOP = {0.85f, 1.35f, 1.85f, 2.85f, 3.85f, 4.85f};
 
@@ -87,28 +96,61 @@ public class CraftingBookBlock extends BookBlock
         return -1;
     }
 
-    // ---- Right-click: arrows, put in ----
+    // -1 / +1 on a recipe arrow (top face only), 0 anywhere else
+    public static int recipeArrowAt(BlockState state, BlockHitResult hit)
+    {
+        if (hit.getDirection() != Direction.UP) return 0;
+        Vec3 pixel = CBPixelBox.pixelInside(hit);
+        int turns = HorizontalFacing.quarterTurns(state.getValue(FACING));
+        if (RECIPE_BACK.rotateY(turns).contains(pixel)) return -1;
+        if (RECIPE_FORWARD.rotateY(turns).contains(pixel)) return 1;
+        return 0;
+    }
+
+    // ---- Right-click: recipe arrows, put in ----
+
+    // A click on a recipe arrow while there's a choice: the previous or next recipe (whatever's in the hand). The
+    // contents (and so the choice) are synced, so both sides agree.
+    private static boolean pickRecipe(Level level, BlockPos pos, BlockState state, CraftingBookBlockEntity book, BlockHitResult hit)
+    {
+        if (!book.contents().hasRecipeChoice()) return false;
+        int step = recipeArrowAt(state, hit);
+        if (step == 0) return false;
+        if (level instanceof ServerLevel serverLevel)
+        {
+            book.setContents(CraftingBookCrafting.cycleRecipe(serverLevel, book.contents(), step));
+            PageArrows.playTurnSound(level, pos);
+        }
+        return true;
+    }
 
     @Override
     protected @NotNull InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                    Player player, InteractionHand hand, BlockHitResult hitResult)
     {
         if (!(level.getBlockEntity(pos) instanceof CraftingBookBlockEntity book)) return InteractionResult.TRY_WITH_EMPTY_HAND;
-        int turn = ARROWS.arrowAt(state.getValue(FACING), hitResult);
-        if (turn != 0)
-        {
-            if (!level.isClientSide())
-            {
-                book.turnPage(turn);
-                PageArrows.playTurnSound(level, pos);
-            }
-            return InteractionResult.SUCCESS;
-        }
+        if (pickRecipe(level, pos, state, book, hitResult)) return InteractionResult.SUCCESS;
         if (stack.isEmpty()) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (level instanceof ServerLevel)
         {
             int part = partAt(state, hitResult);
             int slot = part >= 0 && part < OUTPUT ? part : book.contents().selected();
+            // MowLib's Tag Getter: the cell stands for its selected tag; what the cell held comes back
+            if (stack.getItem() instanceof TagGetterItem)
+            {
+                CraftingContents tagged = CraftingBookItem.withTagFrom(book.contents(), slot, stack);
+                if (tagged == null)
+                {
+                    level.playSound(null, pos, SoundEvents.BUNDLE_INSERT_FAIL, SoundSource.BLOCKS, 0.8f, 1f);
+                    return InteractionResult.SUCCESS;
+                }
+                ItemStack held = book.extract(slot, Integer.MAX_VALUE);
+                if (!held.isEmpty()) StorageInteractions.giveToPlayer(player, held);
+                book.setContents(CraftingBookItem.withTagFrom(book.contents(), slot, stack));
+                player.sendOverlayMessage(CraftingBookItem.slotLine(book.contents(), slot));
+                level.playSound(null, pos, SoundEvents.BOOK_PUT, SoundSource.BLOCKS, 1f, 1.2f);
+                return InteractionResult.SUCCESS;
+            }
             // One at a time (setting out a recipe: a chest's eight planks), or sneaking the whole held stack
             // (CraftingBookEvents lets a sneaking click with an item reach the book)
             int inserted = book.insert(slot, stack, player.isShiftKeyDown() ? stack.getCount() : 1);
@@ -121,10 +163,11 @@ public class CraftingBookBlock extends BookBlock
         return InteractionResult.SUCCESS;
     }
 
-    // Empty hand: sneak to pick it up
+    // Empty hand: a recipe arrow, or sneak to pick it up
     @Override
     protected @NotNull InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult)
     {
+        if (level.getBlockEntity(pos) instanceof CraftingBookBlockEntity book && pickRecipe(level, pos, state, book, hitResult)) return InteractionResult.SUCCESS;
         if (!player.isShiftKeyDown()) return InteractionResult.PASS;
         if (level instanceof ServerLevel serverLevel) PickupableBook.pickUp(serverLevel, pos, player);
         return InteractionResult.SUCCESS;
@@ -168,6 +211,13 @@ public class CraftingBookBlock extends BookBlock
             for (ItemStack result : crafted.results()) StorageInteractions.giveToPlayer(player, result);
             for (ItemStack leftover : crafted.leftovers()) StorageInteractions.giveToPlayer(player, leftover);
             level.playSound(null, pos, SoundEvents.BOOK_PAGE_TURN, SoundSource.BLOCKS, 1f, 0.8f);
+            return;
+        }
+        // A tag cell: back to an empty one
+        if (book.contents().isTag(part))
+        {
+            book.setContents(book.contents().withTag(part, null));
+            level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.3f, 0.8f);
             return;
         }
         ItemStack taken = book.extract(part, player.isShiftKeyDown() ? 64 : 1);
