@@ -453,5 +453,5 @@
   "guide.bibliomania.books.crafting_book.6": "Right-click a slot with MowLib's Tag Getter: the slot stands for any item of the getter's tag. It holds nothing itself, so it crafts from a library (on a Reading Lectern or a Storage Crafter), with whichever item of the tag the library has most of",
   "guide.bibliomania.books.crafting_book.7": "When more than one recipe fits the grid, the result's slot turns gold: the arrows under it pick another",
   "block.bibliomania.half_reading_lectern": "Half Reading Lectern",
-  "guide.bibliomania.library.reading_lectern.7": "The Half Reading Lectern does all the same in half a block: against a wall, or at the front when placed on the near half of the floor, like a Half Bookcase. A Reading Lectern crafts into two"
+  "guide.bibliomania.library.reading_lectern.7": "The Half Reading Lectern is a screen: in the back half of its block its front lines up with Card Catalogs' (leave it a gap in a wall of catalogs), in the front half with a wall of full blocks. The open page shows on its board, the arrows are on its sill, and clicking the sill stores what you hold. A Reading Lectern crafts into two"
 }

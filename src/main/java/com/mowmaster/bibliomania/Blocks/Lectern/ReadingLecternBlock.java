@@ -92,10 +92,13 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
     }
 
     // The model's arrows sit at the low (reader's) end of the slanted top, near its corners (facing north): click
-    // boxes over the lowest step's top, a little bigger so they're easy to hit
+    // boxes over the lowest step's top, a little bigger so they're easy to hit. The reader stands at the north, so a
+    // top face's texture is upside down to them: the arrow texture drawn at the west (their right) points right, and
+    // is the forward arrow; the east one (their left) points left, back. (Until now these two were the other way
+    // round, so the arrow pointing right turned back.)
     private static final PageArrows ARROWS = new PageArrows(
-            new CBPixelBox(1.5, 0, 0.5, 5.5, 16, 5.5),
             new CBPixelBox(10.5, 0, 0.5, 14.5, 16, 5.5),
+            new CBPixelBox(1.5, 0, 0.5, 5.5, 16, 5.5),
             true);
 
     // The open book's own arrows, where the book drawn on the desk has them (ClientSide/ReadingLecternRenderer: the
@@ -110,12 +113,14 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
 
     // Where the open page is drawn on the desk (ClientSide/ReadingLecternRenderer), in pixels as modelled facing north:
     // the open book's bottom middle (bookZ from the block's middle, + towards the back, away from the reader; bookY up)
-    // and the size it's drawn at, and where the spinning item of a page of items sits. A record: a small class that's
-    // just these values (with a constructor, getters named after them, equals and toString made for it).
-    public record Desk(float bookZ, float bookY, float bookScale, float itemZ, float itemY) {}
+    // and the size it's drawn at, and where the item of a page of items sits. screen: the book stands upright facing
+    // the reader and the item lies flat on the board like a framed item (the Half Reading Lectern), rather than the
+    // book lying on the slanted top and the item spinning over it. A record: a small class that's just these values
+    // (with a constructor, getters named after them, equals and toString made for it).
+    public record Desk(float bookZ, float bookY, float bookScale, float itemZ, float itemY, boolean screen) {}
 
     // The book just over the middle of the top, at 0.6; the item a little towards the reader (2.1 px)
-    public static final Desk FULL_DESK = new Desk(0f, 13f, 0.6f, -2.1f, 13.6f);
+    public static final Desk FULL_DESK = new Desk(0f, 13f, 0.6f, -2.1f, 13.6f, false);
 
     public ReadingLecternBlock(Properties properties)
     {
@@ -177,6 +182,13 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
     public Desk desk(BlockState state)
     {
         return FULL_DESK;
+    }
+
+    // Whether a click is on the desk (the open book's, when a whole book is open) rather than the stand, where
+    // whatever's held is always stored: the slanted top, above the pillar
+    protected boolean onDesk(BlockState state, BlockPos pos, BlockHitResult hit)
+    {
+        return hit.getLocation().y - pos.getY() >= DESK_BOTTOM;
     }
 
     // Which arrow a click is on: -1 back, +1 forward, 0 neither (LecternEvents asks, to let sneak-clicks through)
@@ -262,8 +274,8 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
         // SUCCESS and the server decides.
         if (level instanceof ServerLevel serverLevel)
         {
-            // The pillar and base (below the desk) always store what's held, whatever's open on top
-            boolean onDesk = hitResult.getLocation().y - pos.getY() >= DESK_BOTTOM;
+            // The pillar and base (below the desk; the screen's sill) always store what's held, whatever's open on top
+            boolean onDesk = onDesk(state, pos, hitResult);
             if (onDesk && lectern.typeSelection() != null) LecternActions.useType(serverLevel, player, hand, stack, lectern);
             else if (onDesk && lectern.isBookOpen(serverLevel)) LecternActions.use(serverLevel, player, hand, stack, lectern);
             else if (lectern.store(stack) > 0) level.playSound(null, pos, SoundEvents.BUNDLE_INSERT, SoundSource.BLOCKS, 0.8f, 1f);

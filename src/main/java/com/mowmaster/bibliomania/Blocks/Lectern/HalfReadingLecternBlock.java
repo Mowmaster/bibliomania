@@ -4,39 +4,42 @@ import com.mowmaster.bibliomania.Blocks.Bookcase.HalfBookcaseBlock;
 import com.mowmaster.mowlib.block.HorizontalFacing;
 import com.mowmaster.mowlib.paging.PageArrows;
 import com.mowmaster.mowlib.util.CBPixelBox;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
-// A half-depth Reading Lectern: the same lectern (the same block entity, so it does everything a Reading Lectern does)
-// on a smaller desk in half the block: the back half (against a wall) or the front half (towards the reader), picked
-// where it's placed, like a Half Bookcase (HalfBookcaseBlock#clickedFront). FRONT=false is the model as drawn
-// (lectern_half, back half); FRONT=true is lectern_half_front, the same 8 px nearer the reader.
-// The desk is 12 x 7.5 px, tipped 22.5 degrees like the full lectern's and as high. The page arrows are at its low edge
-// as on the full lectern; the open book is drawn smaller (0.42 of a placed book, the full lectern's is 0.6) and behind
-// them, so they stay in sight. All sizes below are as modelled facing north, in pixels, for the back half.
+// The Half Reading Lectern: a Reading Lectern as a screen in half a block (the same block entity, so it does everything
+// a Reading Lectern does). A case in the back half of the block, its front on the block's middle like a Card Catalog's,
+// so it sits flush in a wall of catalogs; or in the front half (FRONT), flush with the face of a wall of full blocks.
+// Picked where it's placed, like a Half Bookcase (HalfBookcaseBlock#clickedFront): a wall or the far half of the
+// floor clicked is the back.
+// Its front (as modelled facing north, back half, in pixels): a 1 px frame, a sill 4 px high along the bottom with the
+// page arrows at its corners (back on the reader's left, pointing left), and the board between them, 0.5 px back, where
+// the open page is drawn (a page's item flat, like a framed item; a whole book standing upright, facing the reader).
+// Right-clicks on the board go to an open whole book (as the full lectern's desk); on the sill (or anywhere below
+// the board) whatever's held is stored, as on the full lectern's pillar.
+// FRONT=false is the model as drawn (lectern_half); FRONT=true is lectern_half_front, the same 8 px nearer the reader.
 public class HalfReadingLecternBlock extends ReadingLecternBlock
 {
     public static final BooleanProperty FRONT = HalfBookcaseBlock.FRONT;
 
-    // Base, post, and the slanted desk as three steps rising away from the reader (about the model's surface)
-    private static final List<CBPixelBox> BOXES = List.of(
-            new CBPixelBox(3, 0, 9, 13, 2, 15),
-            new CBPixelBox(5, 2, 10, 11, 10.6, 14),
-            new CBPixelBox(1, 8.5, 8, 15, 11.2, 10.67),
-            new CBPixelBox(1, 8.5, 10.67, 15, 12.3, 13.33),
-            new CBPixelBox(1, 8.5, 13.33, 15, 13.4, 16));
+    // The front's plane (z 8), the board's top of the sill (y 4)
+    private static final double FACE = 8;
+    private static final double SILL_TOP = 4;
     // The front half: everything 8 px nearer the reader (north as modelled)
     private static final double FRONT_SHIFT = -8;
+
+    private static final CBPixelBox CASE = new CBPixelBox(0, 0, FACE, 16, 16, 16);
     private static final Map<Direction, VoxelShape> BACK_SHAPES = new EnumMap<Direction, VoxelShape>(Direction.class);
     private static final Map<Direction, VoxelShape> FRONT_SHAPES = new EnumMap<Direction, VoxelShape>(Direction.class);
     static
@@ -44,30 +47,32 @@ public class HalfReadingLecternBlock extends ReadingLecternBlock
         for (Direction facing : Direction.Plane.HORIZONTAL)
         {
             int turns = HorizontalFacing.quarterTurns(facing);
-            BACK_SHAPES.put(facing, CBPixelBox.union(BOXES.stream().map(box -> box.rotateY(turns)).toList()));
-            FRONT_SHAPES.put(facing, CBPixelBox.union(BOXES.stream().map(box -> box.offset(0, 0, FRONT_SHIFT).rotateY(turns)).toList()));
+            BACK_SHAPES.put(facing, CASE.rotateY(turns).toShape());
+            FRONT_SHAPES.put(facing, CASE.offset(0, 0, FRONT_SHIFT).rotateY(turns).toShape());
         }
     }
 
-    // The model's arrows are at z 8.5-10.4, x 2.5-4.5 and 11.5-13.5: click boxes a little bigger
+    // The sill's arrows (x 12-15 and 1-4, y 0.5-3.5, on the front): click boxes round them, on the front face only
+    // (a thin slab either side of it; topOnly false: they're on a side face, not the top). Seen from the front (the
+    // reader at the north) east is the left: back there.
     private static final PageArrows BACK_ARROWS = new PageArrows(
-            new CBPixelBox(1.5, 0, 7.5, 5.5, 16, 10.6),
-            new CBPixelBox(10.5, 0, 7.5, 14.5, 16, 10.6),
-            true);
-    // The open book's own arrows (MowLib PageArrows.BOOK_CORNERS, on the book drawn turned half round, at 0.42 and tipped,
-    // its middle at z 13.1): x 4.4-5.7 and 10.3-11.6, z 10.6-11.7, half a pixel bigger each way. As on the full lectern
-    // the back arrow ends up on the east, and they're checked before the lectern's own (which they touch).
+            new CBPixelBox(11.5, 0, FACE - 0.5, 15.5, SILL_TOP, FACE + 1),
+            new CBPixelBox(0.5, 0, FACE - 0.5, 4.5, SILL_TOP, FACE + 1),
+            false);
+    // The open book's own arrows (MowLib PageArrows.BOOK_CORNERS, on the book drawn upright at 0.5 round its middle at
+    // y 9.5): at its bottom corners, x 10.75-12.25 (back) and 3.75-5.25, y 6.25-7.75; half a pixel bigger each way.
+    // Checked before the sill's arrows.
     private static final PageArrows BACK_BOOK_ARROWS = new PageArrows(
-            new CBPixelBox(9.8, 0, 10.1, 12.1, 16, 12.25),
-            new CBPixelBox(3.9, 0, 10.1, 6.2, 16, 12.25),
-            true);
+            new CBPixelBox(10.25, 5.75, FACE - 0.5, 12.75, 8.25, FACE + 1),
+            new CBPixelBox(3.25, 5.75, FACE - 0.5, 5.75, 8.25, FACE + 1),
+            false);
     private static final PageArrows FRONT_ARROWS = shifted(BACK_ARROWS);
     private static final PageArrows FRONT_BOOK_ARROWS = shifted(BACK_BOOK_ARROWS);
 
-    // The book's bottom middle 5.1 px behind the block's middle (z 13.1: its near edge just behind the arrows, its far
-    // edge 0.2 px inside the back), 0.76 px over the desk as on the full lectern; the item over the desk's middle part
-    private static final Desk BACK_DESK = new Desk(5.1f, 13.45f, 0.42f, 3f, 14.05f);
-    private static final Desk FRONT_DESK = new Desk(5.1f + (float) FRONT_SHIFT, 13.45f, 0.42f, 3f + (float) FRONT_SHIFT, 14.05f);
+    // The board is x 1-15, y 4-15 at z 8.5: the book's back 0.1 px off it (its middle at y 9.5, 0.5 of a placed book:
+    // 13.75 x 7 px), the item flat 0.4 px in front of it, 10 px across (ClientSide/ReadingLecternRenderer)
+    private static final Desk BACK_DESK = new Desk(0.4f, 9.5f, 0.5f, 0.1f, 9.5f, true);
+    private static final Desk FRONT_DESK = new Desk(0.4f + (float) FRONT_SHIFT, 9.5f, 0.5f, 0.1f + (float) FRONT_SHIFT, 9.5f, true);
 
     public HalfReadingLecternBlock(Properties properties)
     {
@@ -114,6 +119,13 @@ public class HalfReadingLecternBlock extends ReadingLecternBlock
     public Desk desk(BlockState state)
     {
         return state.getValue(FRONT) ? FRONT_DESK : BACK_DESK;
+    }
+
+    // The board (above the sill) is the desk; the sill stores
+    @Override
+    protected boolean onDesk(BlockState state, BlockPos pos, BlockHitResult hit)
+    {
+        return (hit.getLocation().y - pos.getY()) * 16 >= SILL_TOP;
     }
 
     private static PageArrows shifted(PageArrows arrows)

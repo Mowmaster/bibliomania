@@ -195,12 +195,17 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   its result with a crafting table badge.
   A Reading Lectern showing a whole book with pages of its own (a Ledger) has a second pair of arrows drawn on the
   book (`ReadingLecternBlock.BOOK_ARROWS`) that turn the book's pages, sealed or not; sneak + page keys do the same.
-  Half Reading Lectern (`HalfReadingLecternBlock extends ReadingLecternBlock`, same block entity type): half depth,
-  `FRONT` like the Half Bookcase (`HalfBookcaseBlock#clickedFront`, the same property); a 12 x 7.5 px desk at the full
-  one's height and tilt; its models are generated (`models/block/lectern/lectern_half[_front][_dyed][_locked]`).
-  `ReadingLecternBlock` asks per state for `shape`, `pageArrows`, `bookArrows` and `desk` (a `Desk` record: where
-  `ReadingLecternRenderer` draws the open book and its size, and the item; the half one's book is 0.42, behind the
-  arrows). A Reading Lectern crafts into two, two make one; `mineable/axe`.
+  Half Reading Lectern (`HalfReadingLecternBlock extends ReadingLecternBlock`, same block entity type): a screen for
+  walls of Card Catalogs. A case in the back half (front on the block's middle plane, like a catalog's) or the front
+  half (`FRONT`, as the Half Bookcase: `HalfBookcaseBlock#clickedFront`, the same property). Its front: a 1 px frame,
+  a 4 px sill with the page arrows at its corners (`topOnly` false: on the front face), the board 0.5 px back. Clicks
+  on the board go to an open book, on the sill store (`onDesk`). Its models are generated
+  (`models/block/lectern/lectern_half[_front][_dyed][_locked]`). `ReadingLecternBlock` asks per state for `shape`,
+  `pageArrows`, `bookArrows`, `onDesk` and `desk` (a `Desk` record: where `ReadingLecternRenderer` draws the open book
+  and its size, and the item; `screen`: the book stands upright facing out, at 0.5, and the item lies flat like a
+  framed item, `FIXED`, 10 px). A Reading Lectern crafts into two, two make one; `mineable/axe`.
+  The Reading Lectern's reader stands at the north (as modelled), so its top's arrow textures are upside down to them:
+  the back box is the east one (their left, the arrow pointing left). The boxes were the other way round until zip 14.
   Fill order: `LibraryPriority` (Priority Scroll; Bookcases 0-1000, Chiseled Bookshelves default 100 in their block
   entity's persistent data, storage books 0-100 within their Bookcase, kept on the item as `bibliomania:priority`).
 

@@ -169,11 +169,31 @@
     {
       "type": "show",
       "pos": [
-        6,
+        5,
         1,
-        1
+        2
       ],
-      "state": "bibliomania:bookcase[facing=south]",
+      "state": "bibliomania:card_catalog_4[facing=south]",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        5,
+        2,
+        2
+      ],
+      "state": "bibliomania:card_catalog_4[facing=south]",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        6,
+        2,
+        2
+      ],
+      "state": "bibliomania:card_catalog_4[facing=south]",
       "ticks": 10
     },
     {
@@ -198,8 +218,8 @@
       "ticks": 150,
       "point": [
         6.5,
-        1.8,
-        2.4
+        1.5,
+        2.6
       ]
     },
     {

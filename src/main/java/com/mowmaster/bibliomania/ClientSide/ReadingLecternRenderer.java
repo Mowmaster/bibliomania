@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 // Draws a Reading Lectern's open page just above its top:
-// - a page of items: the item, spinning slowly
+// - a page of items: the item, spinning slowly (on a Half Reading Lectern, a screen: flat on its board, facing out)
 // - a whole book: that book as it looks placed, smaller: its block model (open pages, thickness) and whatever its own
 //   renderer draws on it (the Almanac's crop, the Ledger's villager, a storage book's sphere...). The book's
 //   block entity is a client-only copy made from the book item (ReadingLecternBlockEntity#getDisplayBook); its
@@ -34,8 +34,11 @@ public class ReadingLecternRenderer implements BlockEntityRenderer<ReadingLecter
 {
     private static final BlockDisplayContext DISPLAY = BlockDisplayContext.create();
     private static final float ITEM_SCALE = 0.75f;
-    // The model's top is tipped 22.5 degrees
+    // The model's top is tipped 22.5 degrees; a screen's book stands upright
     private static final float TILT = 22.5f;
+    private static final float SCREEN_TILT = 90f;
+    // A screen's item: pixels across, flat on the board
+    private static final float SCREEN_ITEM = 10f;
     private static final float PX = 1f / 16f;
     // Degrees a tick
     private static final float SPIN_SPEED = 2f;
@@ -75,7 +78,9 @@ public class ReadingLecternRenderer implements BlockEntityRenderer<ReadingLecter
         }
         else
         {
-            itemModelResolver.updateForTopItem(state.item, lectern.getShown(), ItemDisplayContext.GROUND, level, null, 0);
+            // FIXED (as in an item frame) lies flat on a screen's board; GROUND spins over a lectern's top
+            itemModelResolver.updateForTopItem(state.item, lectern.getShown(), state.desk.screen() ? ItemDisplayContext.FIXED : ItemDisplayContext.GROUND,
+                    level, null, 0);
         }
     }
 
@@ -96,7 +101,8 @@ public class ReadingLecternRenderer implements BlockEntityRenderer<ReadingLecter
             // then turned back (the book's model and renderer turn themselves by their FACING, the lectern's)
             float facingTurn = modelRotation(state.facing);
             poseStack.rotate(Axis.YP.rotationDegrees(-facingTurn));
-            poseStack.rotate(Axis.XP.rotationDegrees(-TILT));
+            // (a screen's book stood up facing the reader: its pages face out, the far side at the top)
+            poseStack.rotate(Axis.XP.rotationDegrees(-(desk.screen() ? SCREEN_TILT : TILT)));
             poseStack.rotate(Axis.YP.rotationDegrees(facingTurn));
             // Half a turn: a placed book faces the way its placer looked, so as is it would face away from the reader
             poseStack.rotate(Axis.YP.rotationDegrees(180));
@@ -109,6 +115,19 @@ public class ReadingLecternRenderer implements BlockEntityRenderer<ReadingLecter
         }
         if (state.item.isEmpty()) return;
         poseStack.pushPose();
+        if (desk.screen())
+        {
+            // Into the model's frame (facing north), as the Card Catalog draws its drawers' icons, then flat on the
+            // board facing out (a FIXED item already faces north here), squashed thin
+            poseStack.translate(0.5, 0, 0.5);
+            poseStack.rotate(Axis.YP.rotationDegrees(-modelRotation(state.facing)));
+            poseStack.translate(-0.5, 0, -0.5);
+            poseStack.translate(8 * PX, desk.itemY() * PX, (8 + desk.itemZ()) * PX);
+            poseStack.scale(SCREEN_ITEM * PX, SCREEN_ITEM * PX, 0.05f);
+            state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            poseStack.popPose();
+            return;
+        }
         // Over the desk's item spot (a ground item's model already sits up off its origin): on a full lectern a little
         // towards the reader from the middle, along the way it faces
         poseStack.translate(0.5 + backX * desk.itemZ() * PX, desk.itemY() * PX, 0.5 + backZ * desk.itemZ() * PX);
