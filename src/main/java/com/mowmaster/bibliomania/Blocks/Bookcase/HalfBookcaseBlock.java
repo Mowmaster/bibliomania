@@ -51,12 +51,18 @@ public class HalfBookcaseBlock extends BookcaseBlock
     {
         BlockState state = super.getStateForPlacement(context);
         if (state == null) return null;
-        Direction facing = state.getValue(FACING);
+        return state.setValue(FRONT, clickedFront(context, state.getValue(FACING)));
+    }
+
+    // Whether a placing click landed in the front half of the block (past the middle, towards the side facing the
+    // player): a wall clicked, or the far half of the floor, is the back (the Half Reading Lectern places the same way)
+    public static boolean clickedFront(BlockPlaceContext context, Direction facing)
+    {
         BlockPos pos = context.getClickedPos();
         Vec3 at = context.getClickLocation().subtract(pos.getX(), pos.getY(), pos.getZ());
         // Positive: past the middle towards the open side (the player's side)
         double towardsFront = facing.getStepX() * (at.x() - 0.5) + facing.getStepZ() * (at.z() - 0.5);
-        return state.setValue(FRONT, towardsFront > 0);
+        return towardsFront > 0;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.MobBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookTools;
 import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.mowlib.util.LeftClickCooldown;
 
@@ -17,7 +18,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -145,10 +145,10 @@ public final class MobBookActions
         return mob instanceof Animal animal && animal.isFood(stack);
     }
 
-    // Any sword kills, however much damage it does
+    // Any weapon kills (BookTools: #bibliomania:book_weapons), however much damage it does
     public static boolean isKillWeapon(ItemStack stack)
     {
-        return stack.is(ItemTags.SWORDS);
+        return BookTools.isWeapon(stack);
     }
 
     // ---- Dyeing ----
@@ -169,9 +169,10 @@ public final class MobBookActions
 
     // ---- Shearing ----
 
+    // Anything that shears like shears (BookTools: NeoForge's SHEARS_HARVEST)
     public static boolean isShears(ItemStack stack)
     {
-        return stack.is(Tags.Items.TOOLS_SHEAR);
+        return BookTools.shearsMobs(stack);
     }
 
     // Whether the book's mobs can be sheared now: they're shearable (NeoForge's IShearable, which every vanilla and most

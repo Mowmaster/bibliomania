@@ -147,6 +147,13 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   DEFAULT = on a signal (vanilla dispenser trigger), TOGGLED = every interval while unpowered, PULSED = every interval
   while powered (`PatternDispenserBlock`: `tick` only acts in DEFAULT, a ticker does the timed modes, powered =
   `TRIGGERED`). Interval: `ServerConfig` `[library] redstoneInterval` (default 40 ticks).
+  What tools do to books (`Blocks/Book/BookTools`, used by hand, on lecterns and by dispensers): kill = the item tag
+  `#bibliomania:book_weapons` (swords, axes, spears, `#c:tools/melee_weapon`: nothing else says "weapon"); shear mobs
+  = NeoForge `ItemAbilities.SHEARS_HARVEST`; shear a tree's leaves = `SHEARS_DIG`; cut a tree = the tool is right for
+  its log (`isCorrectToolForDrops`, the `minecraft:tool` component); strip / harvest crops: 26.3 the item's
+  `minecraft:block_transformer` is vanilla's `BlockTransformers.AXE` / `HOE` (26.3 moved stripping and tilling there
+  and NeoForge dropped `AXE_STRIP` / `HOE_TILL`), 26.1 those abilities (version comments). Mining a lectern or
+  detector with the right tool: `isCorrectToolForDrops(state)`, not the axe / pickaxe tags.
   Dispensers and books (`Blocks/Dispensing/`): a vanilla Dispenser or Storage Dispenser facing a Bestiary, Book of
   Essence or Farmer's Almanac (placed, or open whole on a Reading Lectern) works it with what it dispenses
   (`BookToolUse`, as a `MowLibFakePlayer` holding a copy): sword kills one (`MobBookActions.kill(..., Collected)`
@@ -154,7 +161,7 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   hoe harvests a crop, axe/shears a tree. Outputs go to the lectern's library or the Storage Dispenser's (a vanilla
   Dispenser at a placed book: its own slots), all or nothing, else nothing happens; XP to the library's experience
   books, the rest as orbs. Wear as for players. `BookToolDispensing` wraps `DispenserBlock.DISPENSER_REGISTRY` entries
-  of swords/axes/hoes/shears (tags) and milking containers on `DefaultDataComponentsBoundEvent` (`SERVER_DATA_LOAD`:
+  of every `BookTools#isBookTool` item (asked of `new ItemStack(item)`) and milking containers on `DefaultDataComponentsBoundEvent` (`SERVER_DATA_LOAD`:
   world load and /reload; idempotent), falling back to the item's old behaviour when no such book is in front (none
   registered: as vanilla, equip if the stack is worn, else throw; spawn eggs and sulfur-cube blocks aren't wrapped).
   Storage Crafter (`Blocks/Crafter/`, recipe like the Detector's with a crafting table): per face a Crafting Book of
@@ -188,6 +195,12 @@ Port of the 1.20 Forge branch (`1.20`) is done for everything I want kept, and t
   its result with a crafting table badge.
   A Reading Lectern showing a whole book with pages of its own (a Ledger) has a second pair of arrows drawn on the
   book (`ReadingLecternBlock.BOOK_ARROWS`) that turn the book's pages, sealed or not; sneak + page keys do the same.
+  Half Reading Lectern (`HalfReadingLecternBlock extends ReadingLecternBlock`, same block entity type): half depth,
+  `FRONT` like the Half Bookcase (`HalfBookcaseBlock#clickedFront`, the same property); a 12 x 7.5 px desk at the full
+  one's height and tilt; its models are generated (`models/block/lectern/lectern_half[_front][_dyed][_locked]`).
+  `ReadingLecternBlock` asks per state for `shape`, `pageArrows`, `bookArrows` and `desk` (a `Desk` record: where
+  `ReadingLecternRenderer` draws the open book and its size, and the item; the half one's book is 0.42, behind the
+  arrows). A Reading Lectern crafts into two, two make one; `mineable/axe`.
   Fill order: `LibraryPriority` (Priority Scroll; Bookcases 0-1000, Chiseled Bookshelves default 100 in their block
   entity's persistent data, storage books 0-100 within their Bookcase, kept on the item as `bibliomania:priority`).
 
@@ -295,6 +308,12 @@ Set up the same way as MowLib.
 - Giving items to players: MowLib `StorageInteractions.giveToPlayer` (26.3's `placeItemBackInInventory` takes a
   `Prediction`; plain `Inventory#add` keeps leftovers when full, so items vanish).
 - Recipe JSON: ingredients are plain ids or `#tags`; results use `"id"`.
+- Tool kinds: NeoForge `ItemAbilities` + `ItemStack#canPerformAction` (both versions: `SHEARS_*`, `SWORD_SWEEP`...;
+  26.1 also `AXE_STRIP`, `HOE_TILL`, `SHOVEL_FLATTEN`; no `*_DIG` in 26.3.0.97, re-added in later 26.3.x NeoForge).
+  Mining: `ItemStack#isCorrectToolForDrops(state)`. 26.3: no `AxeItem`/`HoeItem`/`ShovelItem` classes; their
+  right-click block changes are the `minecraft:block_transformer` component (`BlockTransformers.AXE/HOE/SHOVEL`,
+  set by `Item.Properties#axe/hoe/shovel`), and shears loot uses the named predicate `minecraft:tool/can_shear`
+  (NeoForge: `SHEARS_DIG`). NeoForge's `c:tools/melee_weapon` holds every vanilla sword, axe, spear, the mace and trident.
 - Tags live in `data/<namespace>/tags/<registry>/...` with the registry singular: `tags/block/mineable/pickaxe.json`,
   `tags/item/...`. A file anywhere else (`tags/mineable/`, `tags/blocks/`) is ignored without a word: until zip 10 the
   axe/pickaxe tags were at `tags/mineable/`, so no tool was right for the stone library blocks and they dropped nothing.

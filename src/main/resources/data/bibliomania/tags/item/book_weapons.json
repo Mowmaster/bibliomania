@@ -1,0 +1,11 @@
+{
+  "values": [
+    "#minecraft:swords",
+    "#minecraft:axes",
+    "#minecraft:spears",
+    {
+      "id": "#c:tools/melee_weapon",
+      "required": false
+    }
+  ]
+}

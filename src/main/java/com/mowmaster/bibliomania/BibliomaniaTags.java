@@ -23,6 +23,10 @@ public class BibliomaniaTags
     // pick their thickest model on shelves (display context "none", used only by the Bookcase renderer).
     public static final TagKey<Item> THICK_ON_SHELF = item("thick_on_shelf");
 
+    // Items that kill a Bestiary's or Book of Essence's mobs (Blocks/Book/BookTools: swords, axes, spears, and NeoForge's
+    // c:tools/melee_weapon, where weapon mods put theirs). A tag because nothing else says an item is a weapon.
+    public static final TagKey<Item> BOOK_WEAPONS = item("book_weapons");
+
     // Blocks a knife mines quickly
     public static final TagKey<Block> MINEABLE_WITH_KNIFE = block("mineable/knife");
     // Plants that sometimes drop grass fibers when cut with a knife

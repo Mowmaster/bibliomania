@@ -60,6 +60,8 @@ import org.jetbrains.annotations.Nullable;
 //   the item, which stays in the hand). An empty hand on a whole book too (a Book of Experience stores your levels).
 // - Left-click (LecternEvents): takes one of the open page's item (sneak: a stack), or harvests an open Almanac.
 // - Dyes tint it, like the Bookcase (the first dye swaps to grey textures).
+// Its shape, arrows and where the open page is drawn are asked per state (shape, pageArrows, bookArrows, desk), so the
+// Half Reading Lectern (HalfReadingLecternBlock: a smaller desk in half the block) can give its own.
 public class ReadingLecternBlock extends Block implements IColorableBlock
 {
     public static final EnumProperty<Direction> FACING = HorizontalFacing.FACING;
@@ -106,6 +108,15 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
             new CBPixelBox(2.4, 0, 3.6, 5.2, 16, 6.4),
             true);
 
+    // Where the open page is drawn on the desk (ClientSide/ReadingLecternRenderer), in pixels as modelled facing north:
+    // the open book's bottom middle (bookZ from the block's middle, + towards the back, away from the reader; bookY up)
+    // and the size it's drawn at, and where the spinning item of a page of items sits. A record: a small class that's
+    // just these values (with a constructor, getters named after them, equals and toString made for it).
+    public record Desk(float bookZ, float bookY, float bookScale, float itemZ, float itemY) {}
+
+    // The book just over the middle of the top, at 0.6; the item a little towards the reader (2.1 px)
+    public static final Desk FULL_DESK = new Desk(0f, 13f, 0.6f, -2.1f, 13.6f);
+
     public ReadingLecternBlock(Properties properties)
     {
         super(properties);
@@ -141,13 +152,37 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context)
     {
+        return shape(state);
+    }
+
+    // ---- What the half lectern changes ----
+
+    protected VoxelShape shape(BlockState state)
+    {
         return SHAPES.get(state.getValue(FACING));
+    }
+
+    // The lectern's own page arrows (at the desk's low corners)
+    protected PageArrows pageArrows(BlockState state)
+    {
+        return ARROWS;
+    }
+
+    // The open book's own arrows (where the book drawn on the desk has them)
+    protected PageArrows bookArrows(BlockState state)
+    {
+        return BOOK_ARROWS;
+    }
+
+    public Desk desk(BlockState state)
+    {
+        return FULL_DESK;
     }
 
     // Which arrow a click is on: -1 back, +1 forward, 0 neither (LecternEvents asks, to let sneak-clicks through)
     public static int arrowAt(BlockState state, BlockHitResult hit)
     {
-        return ARROWS.arrowAt(state.getValue(FACING), hit);
+        return state.getBlock() instanceof ReadingLecternBlock lectern ? lectern.pageArrows(state).arrowAt(state.getValue(FACING), hit) : 0;
     }
 
     // ---- Block entity ----
@@ -301,13 +336,13 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
 
     // An arrow: the open book's own (on the book drawn on the desk), else the lectern's pages, or with sneak the open
     // book's own pages (a Ledger's trades)
-    private static boolean turnPage(BlockState state, Level level, BlockPos pos, Player player, ReadingLecternBlockEntity lectern, BlockHitResult hitResult)
+    private boolean turnPage(BlockState state, Level level, BlockPos pos, Player player, ReadingLecternBlockEntity lectern, BlockHitResult hitResult)
     {
         // The book's arrows: only when a whole book with pages of its own is open (showsWholeBook and the shown book
         // are synced, so both sides agree). Sealed or not.
         if (lectern.showsWholeBook() && hasOwnPages(lectern.getShownBook()))
         {
-            int bookTurn = BOOK_ARROWS.arrowAt(state.getValue(FACING), hitResult);
+            int bookTurn = bookArrows(state).arrowAt(state.getValue(FACING), hitResult);
             if (bookTurn != 0)
             {
                 if (level instanceof ServerLevel serverLevel && LecternActions.turnBookPage(serverLevel, bookTurn, lectern))
@@ -319,7 +354,7 @@ public class ReadingLecternBlock extends Block implements IColorableBlock
         }
         // Sealed: no arrows (and the pages don't turn)
         if (state.getValue(LOCKED)) return false;
-        int turn = ARROWS.arrowAt(state.getValue(FACING), hitResult);
+        int turn = pageArrows(state).arrowAt(state.getValue(FACING), hitResult);
         if (turn == 0) return false;
         if (level instanceof ServerLevel serverLevel)
         {

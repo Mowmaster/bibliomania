@@ -1,12 +1,12 @@
 package com.mowmaster.bibliomania.Blocks.CropBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookTools;
 import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.Blocks.Book.BookBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -86,9 +86,10 @@ public class CropBookBlock extends BookBlock
         if (!(level.getBlockEntity(pos) instanceof CropBookBlockEntity book)) return InteractionResult.TRY_WITH_EMPTY_HAND;
         CropContents contents = book.getContents();
 
-        // An axe on a grown tree: stripped logs (not mushrooms: their stems don't strip)
+        // An axe (anything that strips logs: BookTools) on a grown tree: stripped logs (not mushrooms: their stems
+        // don't strip)
         CropProfile profile = contents.profile();
-        if (profile != null && profile.tree() != null && profile.tree().strippable() && contents.grown() && stack.is(ItemTags.AXES))
+        if (profile != null && profile.tree() != null && profile.tree().strippable() && contents.grown() && BookTools.strips(stack))
         {
             if (level instanceof ServerLevel serverLevel)
             {

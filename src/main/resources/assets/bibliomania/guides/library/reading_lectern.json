@@ -3,7 +3,8 @@
     "translate": "guide.bibliomania.library.reading_lectern.title"
   },
   "items": [
-    "bibliomania:reading_lectern"
+    "bibliomania:reading_lectern",
+    "bibliomania:half_reading_lectern"
   ],
   "plate": {
     "width": 7,
@@ -164,6 +165,46 @@
     {
       "type": "idle",
       "ticks": 110
+    },
+    {
+      "type": "show",
+      "pos": [
+        6,
+        1,
+        1
+      ],
+      "state": "bibliomania:bookcase[facing=south]",
+      "ticks": 10
+    },
+    {
+      "type": "show",
+      "pos": [
+        6,
+        1,
+        2
+      ],
+      "state": "bibliomania:half_reading_lectern[facing=south,front=false]",
+      "ticks": 10
+    },
+    {
+      "type": "idle",
+      "ticks": 10
+    },
+    {
+      "type": "text",
+      "text": {
+        "translate": "guide.bibliomania.library.reading_lectern.7"
+      },
+      "ticks": 150,
+      "point": [
+        6.5,
+        1.8,
+        2.4
+      ]
+    },
+    {
+      "type": "idle",
+      "ticks": 150
     }
   ]
 }

@@ -1,11 +1,11 @@
 package com.mowmaster.bibliomania.Blocks.CropBook;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookTools;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -245,20 +245,21 @@ public record CropProfile(Item seed, Block plant, List<BlockState> stages, List<
         }
     }
 
-    // Tools that harvest a grown tree: an axe (logs) or shears (leaves). Other plants take anything (the hand too).
+    // Tools that harvest a grown tree: anything that mines its log (an axe...) or shears leaves (BookTools). Other
+    // plants take anything (the hand too).
     public boolean canHarvestWith(ItemStack tool)
     {
-        return tree == null || tool.is(ItemTags.AXES) || tool.is(Tags.Items.TOOLS_SHEAR);
+        return tree == null || BookTools.shearsLeaves(tool) || BookTools.cutsLogs(tool, tree.log());
     }
 
-    // A tree's harvest: shears give its leaves (the blocks, and a roll of the leaves' own drops for each: saplings,
+    // A tree's harvest: shears (anything that shears leaves) give its leaves (the blocks, and a roll of the leaves' own drops for each: saplings,
     // sticks, apples, mushrooms); anything else its logs, stripped ones if `stripped` (and it has them)
     // `variant`: which of its leaves the tree grew with (CropContents#variant)
     public List<ItemStack> treeDrops(ServerLevel level, BlockPos pos, ItemStack tool, @Nullable Entity harvester, boolean stripped, int variant)
     {
         List<ItemStack> drops = new ArrayList<>();
         if (tree == null) return drops;
-        if (tool.is(Tags.Items.TOOLS_SHEAR))
+        if (BookTools.shearsLeaves(tool))
         {
             int leaves = tree.leavesCount();
             Block leafBlock = tree.leaves(variant);

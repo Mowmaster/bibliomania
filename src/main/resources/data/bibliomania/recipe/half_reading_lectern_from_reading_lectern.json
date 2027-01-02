@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "bibliomania:reading_lectern"
+  ],
+  "result": {
+    "id": "bibliomania:half_reading_lectern",
+    "count": 2
+  }
+}

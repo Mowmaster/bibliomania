@@ -5,7 +5,6 @@ import com.mowmaster.bibliomania.Items.LibraryToolEvents;
 import com.mowmaster.mowlib.util.LeftClickCooldown;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,7 +39,8 @@ public final class StorageDetectorEvents
         Direction face = event.getFace();
         if (face == null || !(level.getBlockEntity(event.getPos()) instanceof StorageDetectorBlockEntity detector) || detector.item(face).isEmpty()) return;
         Player player = event.getEntity();
-        if (player.getMainHandItem().is(ItemTags.PICKAXES)) return;
+        // The right tool to mine it (a pickaxe, or anything else that mines stone: its minecraft:tool component) mines it
+        if (player.getMainHandItem().isCorrectToolForDrops(level.getBlockState(event.getPos()))) return;
         event.setCanceled(true);
         // Held down, a click comes every tick: only at right-click's pace (MowLib LeftClickCooldown)
         if (!LeftClickCooldown.ready(player, level)) return;

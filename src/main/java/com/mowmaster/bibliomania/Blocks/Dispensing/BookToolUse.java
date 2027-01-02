@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Dispensing;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookTools;
 import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.Blocks.Bookcase.BookcaseBlockEntity;
 import com.mowmaster.bibliomania.Blocks.CropBook.CropBookActions;
@@ -29,14 +30,12 @@ import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
 
@@ -200,12 +199,13 @@ public final class BookToolUse
         return new Result(true, sword);
     }
 
-    // A hoe harvests a crop; an axe or shears a tree (shears: its leaves). Back to the first stage, as by hand.
+    // A hoe harvests a crop; an axe or shears a tree (shears: its leaves). Back to the first stage, as by hand. What
+    // counts as each: BookTools (NeoForge's abilities and the tools' own components, so modded tools work too).
     private static @Nullable Result crop(ServerLevel level, BlockSource source, CropContents contents, ItemStack stack, Sink sink,
                                          BlockPos at, Consumer<CropContents> save)
     {
-        boolean hoe = stack.is(ItemTags.HOES), axe = stack.is(ItemTags.AXES), shears = stack.is(Tags.Items.TOOLS_SHEAR);
-        if (!hoe && !axe && !shears) return null;
+        boolean hoe = BookTools.harvestsCrops(stack);
+        if (!hoe && !BookTools.isTreeTool(stack)) return null;
         CropProfile profile = contents.profile();
         if (profile == null || !contents.grown()) return failed(stack);
         boolean tree = profile.tree() != null;

@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks;
 
+import com.mowmaster.bibliomania.Blocks.Lectern.HalfReadingLecternBlock;
 import com.mowmaster.bibliomania.Blocks.Crafter.StorageCrafterBlock;
 import com.mowmaster.bibliomania.Blocks.Deposit.StorageAccessPointBlock;
 import com.mowmaster.bibliomania.Blocks.CraftingBook.CraftingBookBlock;
@@ -177,6 +178,9 @@ public class BlockRegistry
     // The Reading Lectern: the way into the Bookcases a work card points at (see ReadingLecternBlock)
     public static final DeferredBlock<ReadingLecternBlock> READING_LECTERN = registerBlock("reading_lectern",
             properties -> new ReadingLecternBlock(properties.strength(2.5f).sound(SoundType.WOOD).noOcclusion().ignitedByLava()));
+    // The Half Reading Lectern: the same in half the block, back or front (see HalfReadingLecternBlock)
+    public static final DeferredBlock<HalfReadingLecternBlock> HALF_READING_LECTERN = registerBlock("half_reading_lectern",
+            properties -> new HalfReadingLecternBlock(properties.strength(2.5f).sound(SoundType.WOOD).noOcclusion().ignitedByLava()));
 
     // The Storage Deposit: a library's way in (see StorageDepositBlock); the modelled half block and a full block
     public static final DeferredBlock<StorageDepositBlock> STORAGE_DEPOSIT = registerBlock("storage_deposit",

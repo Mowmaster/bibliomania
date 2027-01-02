@@ -11,7 +11,6 @@ import net.minecraft.util.TriState;
 import net.minecraft.world.level.block.state.BlockState;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
 import com.mowmaster.mowlib.storage.StorageInteractions;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -64,8 +63,11 @@ public final class LecternEvents
         // The client knows whether the open page shows something (it's synced); nothing shown: mine it as normal
         if (lectern.getShown().isEmpty()) return;
         Player player = event.getEntity();
+        // The right tool to mine it (an axe, or anything else that mines wood: isCorrectToolForDrops asks the held
+        // item's minecraft:tool component about this block, which is in #minecraft:mineable/axe)
+        boolean miningTool = player.getMainHandItem().isCorrectToolForDrops(level.getBlockState(event.getPos()));
         // A library out of knowledge (LibraryCosts): nothing can be taken (the lectern can still be mined with an axe)
-        if (!player.getMainHandItem().is(ItemTags.AXES) && LibraryCosts.blocked(level, lectern, event.getPos(), player))
+        if (!miningTool && LibraryCosts.blocked(level, lectern, event.getPos(), player))
         {
             event.setCanceled(true);
             return;
@@ -73,7 +75,7 @@ public final class LecternEvents
         // A library-wide type drawer open: its left-click (take experience...); sneak + axe still mines
         if (lectern.showsType())
         {
-            if (player.getMainHandItem().is(ItemTags.AXES) && player.isShiftKeyDown()) return;
+            if (miningTool && player.isShiftKeyDown()) return;
             event.setCanceled(true);
             if (!LeftClickCooldown.ready(player, level)) return;
             if (level instanceof ServerLevel serverLevel) LecternActions.attackType(serverLevel, player, lectern);
@@ -82,7 +84,7 @@ public final class LecternEvents
         boolean book = lectern.showsWholeBook();
         // Sneaking with an axe always mines it; an axe alone mines it unless a whole book is open (the book gets the
         // click: an Almanac's tree is cut with it)
-        if (player.getMainHandItem().is(ItemTags.AXES) && (player.isShiftKeyDown() || !book)) return;
+        if (miningTool && (player.isShiftKeyDown() || !book)) return;
         event.setCanceled(true);
         // Held down, a click comes every tick: only act at right-click's pace (LeftClickCooldown)
         if (!LeftClickCooldown.ready(player, level)) return;

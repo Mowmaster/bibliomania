@@ -1,5 +1,6 @@
 package com.mowmaster.bibliomania.Blocks.Dispensing;
 
+import com.mowmaster.bibliomania.Blocks.Book.BookTools;
 import net.minecraft.core.BlockPos;
 import com.mowmaster.bibliomania.Blocks.Book.BookSounds;
 import com.mowmaster.bibliomania.BibliomaniaReferences;
@@ -13,7 +14,6 @@ import net.minecraft.core.dispenser.EquipmentDispenseItemBehavior;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.LevelEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-// Gives dispensers the book jobs (BookToolUse): every sword, axe, hoe and shears (by their tags), and every empty
+// Gives dispensers the book jobs (BookToolUse): every weapon, shears, hoe and axe (BookTools#isBookTool), and every empty
 // container a mob can be milked into (MobBookMilking's data map: buckets, bowls...), get a dispenser behaviour that
 // first looks for a Bestiary, Book of Essence or Farmer's Almanac in front, and otherwise does just what the item did
 // before (its own behaviour: a bucket picks up fluid, shears shear a sheep; with none, what vanilla does then: put a
@@ -72,13 +71,11 @@ public final class BookToolDispensing
         }
     }
 
-    // Swords, axes, hoes and shears, and the containers mobs are milked into
+    // Weapons, shears, hoes and tree tools (what BookTools says a book job uses: NeoForge's abilities and the tools'
+    // own components, asked of a stack of the item as it's made), and the containers mobs are milked into
     private static boolean wanted(Item item, Set<Item> containers)
     {
-        if (containers.contains(item)) return true;
-        // wrapAsHolder: the item's registry entry, which knows its tags
-        Holder<Item> holder = BuiltInRegistries.ITEM.wrapAsHolder(item);
-        return holder.is(ItemTags.SWORDS) || holder.is(ItemTags.AXES) || holder.is(ItemTags.HOES) || holder.is(Tags.Items.TOOLS_SHEAR);
+        return containers.contains(item) || BookTools.isBookTool(new ItemStack(item));
     }
 
     // Every empty container in the milkings data map, for any mob (with the vanilla ones always in)

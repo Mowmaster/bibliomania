@@ -86,9 +86,9 @@ public class libBlockEntityRegistry
     public static final Supplier<BlockEntityType<BookcaseBlockEntity>> BOOKCASE = CBBLOCKENTITIES.register("bookcase",
             () -> new BlockEntityType<>(BookcaseBlockEntity::new, BlockRegistry.BOOKCASE.get(), BlockRegistry.HALF_BOOKCASE.get()));
 
-    // The Reading Lectern
+    // Both Reading Lecterns (full and half)
     public static final Supplier<BlockEntityType<ReadingLecternBlockEntity>> READING_LECTERN = CBBLOCKENTITIES.register("reading_lectern",
-            () -> new BlockEntityType<>(ReadingLecternBlockEntity::new, BlockRegistry.READING_LECTERN.get()));
+            () -> new BlockEntityType<>(ReadingLecternBlockEntity::new, BlockRegistry.READING_LECTERN.get(), BlockRegistry.HALF_READING_LECTERN.get()));
 
     // The Library Controller
     public static final Supplier<BlockEntityType<LibraryControllerBlockEntity>> LIBRARY_CONTROLLER = CBBLOCKENTITIES.register("library_controller",
